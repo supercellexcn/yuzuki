@@ -238,8 +238,8 @@ function onSeriesClick(e: MouseEvent) {
 }
 /*
  * RJ 号 + 收藏星胶囊：压在封面左上角。
- * 底色跟随主题（控件底色 + 描边）；封面明暗差异很大，因此不再叠 backdrop-filter，
- * 避免为一个角标额外引入合成层。
+ * 底色直接取主题色，文字与星标统一纯白；封面明暗差异很大，因此不再叠
+ * backdrop-filter，避免为一个角标额外引入合成层。
  */
 .card-badge {
   position: absolute;
@@ -251,9 +251,9 @@ function onSeriesClick(e: MouseEvent) {
   gap: 2px;
   max-width: calc(100% - 12px);
   padding: 1px 4px 1px 8px;
-  border: 1px solid var(--border);
+  border: none;
   border-radius: 999px;
-  background: var(--control-bg);
+  background: var(--accent);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
   user-select: none;
 }
@@ -263,7 +263,7 @@ function onSeriesClick(e: MouseEvent) {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.2px;
-  color: var(--text);
+  color: #ffffff;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

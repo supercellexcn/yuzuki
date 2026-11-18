@@ -76,7 +76,7 @@ function toggle() {
 .fav-star:hover {
   transform: scale(1.1);
 }
-/* 内联变体：占位交给外层胶囊，星只保留按钮热区 */
+/* 内联变体：占位交给外层胶囊，星只保留按钮热区；胶囊是主题色底，星统一白色 */
 .fav-star.inline {
   position: static;
   top: auto;
@@ -84,7 +84,7 @@ function toggle() {
   width: 20px;
   height: 20px;
   margin: -2px 0;
-  color: #c3cbd7;
+  color: rgba(255, 255, 255, 0.7);
   filter: none;
 }
 .fav-star.inline svg {
@@ -92,8 +92,8 @@ function toggle() {
   height: 14px;
   stroke-width: 2;
 }
-/* 胶囊里的已收藏态用金色，与 RJ 号的浅色文字区分 */
+/* 已收藏：纯白实心；未收藏是 70% 白描边，靠「空心 / 实心」区分 */
 .fav-star.inline.active {
-  color: #f0b429;
+  color: #ffffff;
 }
 </style>
