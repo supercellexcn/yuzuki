@@ -872,10 +872,10 @@ body {
   cursor: pointer;
   transition: background var(--anim-duration), color var(--anim-duration);
 }
-/* hover / 选中都用中性前景色叠底：主题色半透明块会与半透明面板叠成脏色 */
+/* hover / 选中都用中性前景色叠底：主题色半透明块会与半透明面板叠成脏色；
+   hover 的前景色（文字 + 图标统一转主题色）见下方「悬停强调」 */
 .sidebar-item:hover {
   background: rgba(232, 235, 240, 0.045);
-  color: var(--text);
 }
 .sidebar-item.is-active,
 .sidebar-item.router-link-active {
@@ -904,19 +904,29 @@ body {
 /*
  * 侧栏条目内部：18px 图标 + 左右各 3px 外边距 = 24px 前导槽位。
  * 头像 26px 用 -1px 负外边距压回同一槽位，保证整栏图标中心与文字左边缘对齐。
+ * 图标默认与右侧文字同色（不用 --muted，否则小图标发灰难辨认）。
  */
 .sidebar-item .sidebar-icon {
   width: 18px;
   height: 18px;
   margin: 0 3px;
-  color: var(--muted);
-  stroke-width: 1.75;
-}
-.sidebar-item:hover .sidebar-icon {
   color: var(--text);
+  stroke-width: 1.75;
+  transition: color var(--anim-duration);
 }
 .sidebar-item.is-active .sidebar-icon,
 .sidebar-item.router-link-active .sidebar-icon {
+  color: var(--accent);
+}
+/* 悬停强调：文字与图标一起转主题色（选中条目悬停同样强调，避免被选中规则压回主色） */
+.sidebar-item:hover,
+.sidebar-item.is-active:hover,
+.sidebar-item.router-link-active:hover {
+  color: var(--accent);
+}
+.sidebar-item:hover .sidebar-icon,
+.sidebar-item.is-active:hover .sidebar-icon,
+.sidebar-item.router-link-active:hover .sidebar-icon {
   color: var(--accent);
 }
 /* 侧栏分组小标题（分类 / 导航）：收起时淡出 */
