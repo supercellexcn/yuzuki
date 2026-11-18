@@ -1,391 +1,586 @@
 <template>
   <div class="settings" @mouseleave.capture="onSettingsMouseLeave">
-    <h2>应用设置</h2>
-
-    <div class="card big-card">
-      <div class="card-title big-title">系统设置</div>
-      <div class="big-card-body">
-        <div class="card sub-card">
-          <div class="card-title">ASMR 源路径</div>
-      <div class="paths">
-        <div v-for="(p, i) in paths" :key="i" class="path-row">
-          <el-input v-model="paths[i]" placeholder="/path/to/asmr" />
-          <el-button @click="paths.splice(i, 1)" type="danger" plain>删除</el-button>
-        </div>
-        <el-button @click="paths.push('')" size="small">+ 添加源路径</el-button>
-      </div>
-      <div class="hint">支持配置多个源路径；路径须在 Docker 中以只读卷挂载到容器内同一位置。</div>
+    <div class="settings-head">
+      <h2>应用设置</h2>
+      <button
+        type="button"
+        class="save-chip"
+        :class="{ pending: autoSavePending }"
+        :disabled="saving"
+        title="立即保存设置"
+        @click="save()"
+      >
+        {{ saving ? '保存中…' : autoSavePending ? `${autoSaveSeconds} 秒后自动保存` : '保存设置' }}
+      </button>
     </div>
 
-        <div class="card sub-card">
-          <div class="card-title">扫描层级深度</div>
-      <el-input-number v-model="scanDepth" :min="0" :max="20" />
-      <div class="hint">0 表示只扫描源路径直接子目录；每 +1 多下钻一层。</div>
-    </div>
-
-        <div class="card sub-card">
-          <div class="card-title">扫描并发数</div>
-      <el-input-number v-model="scanConcurrency" :min="1" :max="20" />
-      <div class="hint">同时并发抓取 DLsite 的作品数量，默认 5。数值越大越快，但更可能被 DLsite 限流。</div>
-    </div>
-
-        <div class="card sub-card">
-          <div class="card-title">每页加载数量</div>
-      <el-input-number v-model="pageSize" :min="1" :max="200" />
-      <div class="hint">媒体库一次加载的作品数量，默认 20；向下滚动自动加载同样数量。</div>
-    </div>
-
-        <div class="card sub-card">
-          <div class="card-title">播放快进 / 快退秒数</div>
-      <el-input-number v-model="seekSeconds" :min="1" :max="300" />
-      <div class="hint">底部播放条「快进 / 快退」按钮一次跳转的秒数，默认 15 秒。</div>
-    </div>
-
-        <div class="card sub-card">
-          <div class="card-title">代理服务器（用于 DLsite 抓取）</div>
-      <el-input v-model="proxy" placeholder="http://host:port 或 socks5://host:port（留空则不使用代理）" />
-      <div class="hint">仅作用于 DLsite 元数据抓取请求，不影响本地文件访问。</div>
-    </div>
-
-        <div class="card sub-card">
-          <div class="card-title">DLsite 抓取</div>
-      <div class="hint">一般无需修改，除非页面结构变化需要调整 URL 模板。</div>
-      <el-input v-model="dlsite_base" placeholder="https://www.dlsite.com" style="margin-bottom: 8px" />
-      <el-input v-model="dlsite_path" placeholder="/maniax/work/=/product_id/{rj}.html" />
-    </div>
-
-        <div class="card sub-card">
-          <div class="card-title">封面存储目录</div>
-      <el-input v-model="coverDir" placeholder="留空则使用默认目录（backend/data/covers）" />
-      <div class="hint">下载的封面缓存存放路径，可填绝对路径。修改后新抓取的封面会保存到新位置，已存在的封面仍在原处。</div>
-    </div>
-
-        <div class="card sub-card">
-          <div class="card-title">默认封面（无封面作品兜底）</div>
-      <div class="hint">上传一张图片（jpg / png，≤50MB）。没有封面的作品会用此图作为封面。</div>
-      <div v-if="hasDefaultCover" class="def-cover">
-        <img :src="defaultCoverUrl()" alt="默认封面" />
-      </div>
-      <div class="def-cover-actions">
-        <el-button type="primary" @click="pickCoverFile">上传默认封面</el-button>
-        <el-button v-if="hasDefaultCover" type="danger" plain @click="doRemoveDefaultCover">删除默认封面</el-button>
-      </div>
-      <input
-        ref="coverFileInput"
-        type="file"
-        accept="image/jpeg,image/png"
-        style="display: none"
-        @change="onCoverFileChange"
-      />
-    </div>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-title">相关推荐</div>
-      <div class="setting-row">
-        <div class="setting-label">
-          <div>开启相关推荐</div>
-          <div class="hint">在作品详情页的文件列表下方展示相关作品推荐。</div>
-        </div>
-        <el-switch v-model="recEnabled" />
-      </div>
-      <div class="setting-row">
-        <div class="setting-label">
-          <div>扫描完成后自动计算推荐</div>
-          <div class="hint">每次作品库扫描完成后自动更新推荐关系。</div>
-        </div>
-        <el-switch v-model="recAutoCalc" />
-      </div>
-      <div class="setting-row">
-        <div class="setting-label">
-          <div>立即计算</div>
-          <div class="hint">手动重新计算所有作品的推荐关系，无需等待扫描。</div>
-        </div>
-        <el-button :loading="recCalcRunning" @click="doRecommendationCalc">立即计算推荐</el-button>
-      </div>
-      <div v-if="recJob && recJob.status !== 'idle'" class="rec-status">
-        <div class="status-line">
-          <el-tag :type="recJob.status === 'error' ? 'danger' : recJob.status === 'done' ? 'success' : 'primary'">
-            {{ recJob.status }}
-          </el-tag>
-          <span v-if="recJob.status === 'running'" class="current">正在计算 {{ recJob.done }}/{{ recJob.total }}</span>
-          <span v-else-if="recJob.status === 'done' && recJob.skipped" class="current">
-            作品数据未变化，已跳过计算（{{ recJob.total }} 部）
-          </span>
-          <span v-else-if="recJob.status === 'done'" class="current">
-            已为 {{ recJob.total }} 个作品生成 {{ recJob.rows }} 条推荐
-          </span>
-        </div>
-        <div v-if="recJob.errors.length" class="errors">
-          <div v-for="(e, i) in recJob.errors.slice(0, 10)" :key="i" class="err">⚠ {{ e }}</div>
-        </div>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-title">外观 · 壁纸与透明度</div>
-      <div class="hint">
-        壁纸与模糊为全局设置（所有用户 / 设备一致）；桌面端与移动端各用一张壁纸，按窗口宽度自动切换。
-      </div>
-
-      <div v-for="wp in WALLPAPERS" :key="wp.kind" class="wallpaper-row">
-        <div class="wallpaper-label">{{ wp.label }}</div>
-        <div class="wallpaper-preview" :class="{ off: hasWallpaperOf(wp.kind) && !wallpaperEnabled[wp.kind] }">
-          <img v-if="hasWallpaperOf(wp.kind)" :src="wallpaperPreview(wp.kind)" :alt="wp.label" />
-          <span v-else class="wallpaper-empty">未设置</span>
-        </div>
-        <div class="wallpaper-actions">
-          <el-button
-            v-if="hasWallpaperOf(wp.kind)"
-            size="small"
-            :type="wallpaperEnabled[wp.kind] ? 'primary' : 'default'"
-            plain
-            :title="wallpaperEnabled[wp.kind] ? '点击停用' : '点击启用'"
-            @click="toggleWallpaper(wp.kind)"
-            >{{ wallpaperEnabled[wp.kind] ? '启用中' : '停用中' }}</el-button
-          >
-          <el-button size="small" type="primary" @click="pickWallpaper(wp.kind)">上传</el-button>
-          <el-button
-            v-if="hasWallpaperOf(wp.kind)"
-            size="small"
-            type="danger"
-            plain
-            @click="doRemoveWallpaper(wp.kind)"
-            >删除</el-button
-          >
-        </div>
-      </div>
-      <input
-        ref="wallpaperFileInput"
-        type="file"
-        accept="image/jpeg,image/png,image/webp"
-        style="display: none"
-        @change="onWallpaperFileChange"
-      />
-
-      <div class="setting-row">
-        <div class="setting-label">
-          <div>壁纸模糊</div>
-          <div class="hint">壁纸本身的模糊程度，越大越柔和。拖动后立即生效。</div>
-        </div>
-        <el-slider v-model="wallpaperBlur" :min="0" :max="100" class="blur-slider" />
-      </div>
-      <div class="setting-row">
-        <div class="setting-label">
-          <div>面板模糊</div>
-          <div class="hint">
-            作品卡片、导航栏、侧栏、播放栏、设置卡片等大色块面板的亚克力毛玻璃强度。
-            0 表示关闭；无壁纸时面板后方的内容同样会被模糊。
-          </div>
-        </div>
-        <el-slider v-model="panelBlur" :min="0" :max="100" class="blur-slider" />
-      </div>
-      <div class="setting-row">
-        <div class="setting-label">
-          <div>面板透明度</div>
-          <div class="hint">
-            设置卡片 / 顶部栏 / 详情页信息区 / 播放器面板底色的不透明度，0 全透、100 完全不透明。
-          </div>
-        </div>
-        <el-slider v-model="panelOpacity" :min="0" :max="100" class="blur-slider" />
-      </div>
-      <div class="setting-row">
-        <div class="setting-label">
-          <div>标签模糊</div>
-          <div class="hint">声优 / 类型标签的亚克力毛玻璃强度，与面板分开调节。</div>
-        </div>
-        <el-slider v-model="tagBlur" :min="0" :max="100" class="blur-slider" />
-      </div>
-      <div class="setting-row">
-        <div class="setting-label">
-          <div>文件列表透明度</div>
-          <div class="hint">作品详情页文件列表底色的不透明度。</div>
-        </div>
-        <el-slider v-model="filelistOpacity" :min="0" :max="100" class="blur-slider" />
-      </div>
-      <div class="setting-row">
-        <div class="setting-label">
-          <div>控件透明度</div>
-          <div class="hint">输入框、按钮、标签底色等控件的不透明度，0 全透、100 完全不透明。</div>
-        </div>
-        <el-slider v-model="controlOpacity" :min="0" :max="100" class="blur-slider" />
-      </div>
-
-      <div class="setting-row">
-        <div class="setting-label">
-          <div>动画时长</div>
-          <div class="hint">
-            全站动画 / 过渡的时长（0-1 秒），如文件列表展开收起、图片模式收放、
-            hover 反馈等。0 秒表示关闭动画。
-          </div>
-        </div>
-        <div class="anim-ctrl">
-          <el-slider v-model="animationDuration" :min="0" :max="1" :step="0.05" class="blur-slider" />
-          <span class="anim-value">{{ animationDuration.toFixed(2) }}s</span>
-        </div>
-      </div>
-
-      <div class="setting-row">
-        <div class="setting-label">
-          <div>作品卡片大小</div>
-          <div class="hint">影响媒体库、收藏与推荐卡片的宽度。</div>
-        </div>
-        <div class="card-size-ctrl">
-          <el-radio-group v-model="cardSize" size="small">
-            <el-radio-button value="small">小</el-radio-button>
-            <el-radio-button value="medium">中</el-radio-button>
-            <el-radio-button value="large">大</el-radio-button>
-            <el-radio-button value="custom">自定义</el-radio-button>
-          </el-radio-group>
-          <el-input-number
-            v-if="cardSize === 'custom'"
-            v-model="cardWidth"
-            :min="80"
-            :max="480"
-            size="small"
-            controls-position="right"
-          />
-        </div>
-      </div>
-
-      <div class="setting-row">
-        <div class="setting-label">
-          <div>移动端锁定两列</div>
-          <div class="hint">
-            勾选后移动端（宽度 ≤ 760px）无视上面选的小 / 中 / 大 / 自定义宽度，
-            一律每行两列展示；不勾选则按卡片尺寸实际展示。
-          </div>
-        </div>
-        <el-checkbox v-model="cardMobileTwoCol">移动端锁定为每行两列</el-checkbox>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-title">外观 · 主题配色</div>
-      <div class="hint">
-        主题色作用于导航栏、hover 框线、播放条、卡片下半部分与设置界面等全局底色；声优 / 类型标签是独立配色。
-        每项可选预设色、用拾色器选色，或直接输入 16 进制色值（留空使用默认）。
-      </div>
-      <div v-for="item in COLOR_ITEMS" :key="item.key" class="setting-row">
-        <div class="setting-label">
-          <div>{{ item.label }}</div>
-          <div class="hint">{{ item.hint }}</div>
-        </div>
-        <div class="color-ctrl">
-          <span
-            v-for="c in PRESET_COLORS"
-            :key="c"
-            class="swatch"
-            :class="{ active: (themeColors[item.key] || '').toLowerCase() === c.toLowerCase() }"
-            :style="{ background: c }"
-            :title="c"
-            @click="themeColors[item.key] = c"
-          />
-          <el-color-picker v-model="themeColors[item.key]" size="small" />
-          <el-input
-            v-model="themeColors[item.key]"
-            size="small"
-            class="hex-input"
-            placeholder="#RRGGBB"
-          />
-        </div>
-      </div>
-      <div class="setting-row">
-        <div class="setting-label">
-          <div>声优标签透明度</div>
-          <div class="hint">声优标签底色的不透明度，越高越不透明（1-100%）。</div>
-        </div>
-        <el-slider v-model="actorTagOpacity" :min="1" :max="100" class="blur-slider" />
-      </div>
-      <div class="setting-row">
-        <div class="setting-label">
-          <div>类型标签透明度</div>
-          <div class="hint">作品类型标签（含卡片封面上的标签）底色的不透明度（1-100%）。</div>
-        </div>
-        <el-slider v-model="genreTagOpacity" :min="1" :max="100" class="blur-slider" />
-      </div>
-
-      <div class="color-reset">
-        <el-button size="small" @click="resetThemeColors">恢复默认配色</el-button>
-      </div>
-    </div>
-
-    <div class="actions">
-      <el-button type="primary" :loading="saving" @click="save()">保存设置</el-button>
-      <el-button type="success" :loading="scanning" @click="doScan">立即扫描</el-button>
-      <el-button v-if="scanJob?.status === 'running' && !scanJob.paused" @click="doPause">暂停</el-button>
-      <el-button v-if="scanJob?.status === 'running' && scanJob.paused" type="warning" @click="doResume">继续</el-button>
-      <el-button :loading="coverRunning" @click="doCoverRedownload">重新下载缺失封面</el-button>
-      <el-checkbox v-model="refreshStats" :disabled="coverRunning" class="stats-check">
-        更新评论、评分、销量数据
-      </el-checkbox>
-    </div>
-
-    <div class="card danger-card">
-      <div class="card-title">危险操作</div>
-      <div class="hint">清空媒体库会删除所有作品元数据与封面缓存文件；播放历史与播放计数保留，重新扫描后自动接回。</div>
-      <el-button type="danger" plain :loading="resetting" @click="doReset">清空媒体库</el-button>
-    </div>
-
-    <div v-if="scanJob && scanJob.status !== 'idle'" class="card scan-status">
-      <div class="card-title">扫描进度</div>
-      <div class="status-line">
-        <el-tag :type="scanJob.status === 'error' ? 'danger' : scanJob.status === 'done' ? 'success' : 'primary'">
-          {{ scanJob.status }}
-        </el-tag>
-        <el-tag v-if="scanJob.status === 'running' && scanJob.paused" type="warning">已暂停</el-tag>
-        <span v-if="scanJob.status === 'running'" class="current">
-          {{ scanJob.done }}/{{ scanJob.total }} — {{ scanJob.current }}
-        </span>
-      </div>
-      <el-progress
-        v-if="scanJob.total"
-        :percentage="Math.round((scanJob.done / scanJob.total) * 100)"
-      />
-      <!-- 本轮处置结果汇总：一眼看出哪些是跳过（没发请求）、哪些真的抓了 -->
-      <div v-if="scanOutcomes.length" class="outcomes">
-        <span v-for="o in scanOutcomes" :key="o.key" class="outcome" :class="o.cls">
-          {{ o.key }} {{ o.value }}
-        </span>
-      </div>
-      <!-- 每条线程的实时执行情况 -->
-      <div v-if="scanJob.workers && scanJob.workers.length" class="workers">
-        <div v-for="w in scanJob.workers" :key="w.id" class="worker-line">
-          <span class="w-id">线程{{ w.id + 1 }}</span>
-          <span class="w-rj" :class="{ idle: !w.rj }">{{ w.rj || '空闲' }}</span>
-          <span class="w-stage" :class="stageClass(w.result || w.stage)">{{ w.result || w.stage }}</span>
-        </div>
-      </div>
-      <div v-if="scanJob.status === 'done' && scanJob.removed > 0" class="removed-note">
-        已移除 {{ scanJob.removed }} 个源文件夹已不存在的工作
-      </div>
-      <div v-if="scanJob.errors.length" class="errors">
-        <div v-for="(e, i) in scanJob.errors.slice(0, 20)" :key="i" class="err">⚠ {{ e }}</div>
-      </div>
-    </div>
-
-    <div v-if="coverJob && coverJob.status !== 'idle'" class="card scan-status">
-      <div class="card-title">封面重下进度</div>
-      <div class="status-line">
-        <el-tag :type="coverJob.status === 'error' ? 'danger' : coverJob.status === 'done' ? 'success' : 'primary'">
-          {{ coverJob.status }}
-        </el-tag>
-        <span v-if="coverJob.status === 'running'" class="current">
-          {{ coverJob.done }}/{{ coverJob.total }} — {{ coverJob.current }}
-        </span>
-      </div>
-      <el-progress
-        v-if="coverJob.total"
-        :percentage="Math.round((coverJob.done / coverJob.total) * 100)"
-      />
-      <div v-if="coverJob.status === 'done'" class="removed-note">
-        已下载 {{ coverJob.downloaded }} 个，跳过 {{ coverJob.skipped }} 个<template v-if="coverJob.statsUpdated">
-          ，更新价格 / 评分 / 评论数 / 销量 {{ coverJob.statsUpdated }} 个</template
+    <div class="settings-shell">
+      <!-- 桌面：左侧竖排分区导航；窄屏：顶部横滑分区签 -->
+      <nav class="settings-nav" aria-label="设置分区">
+        <button
+          v-for="s in SETTINGS_SECTIONS"
+          :key="s.id"
+          type="button"
+          class="nav-item"
+          :class="{ active: activeSection === s.id }"
+          @click="goSection(s.id)"
         >
-      </div>
-      <div v-if="coverJob.errors.length" class="errors">
-        <div v-for="(e, i) in coverJob.errors.slice(0, 20)" :key="i" class="err">⚠ {{ e }}</div>
+          {{ s.label }}
+        </button>
+      </nav>
+
+      <div class="settings-body">
+        <!-- 1. 媒体库与扫描 -->
+        <section
+          id="sec-media"
+          v-show="!isMobile || activeSection === 'media'"
+          class="settings-section span-2"
+        >
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title">媒体库与扫描</div>
+              <div class="card-desc">源路径、扫描范围与并发；扫描任务状态就地显示在本卡底部。</div>
+            </div>
+
+            <div class="field">
+              <div class="field-label">ASMR 源路径</div>
+              <div class="paths">
+                <div v-for="(p, i) in paths" :key="i" class="path-row">
+                  <el-input v-model="paths[i]" placeholder="/path/to/asmr" />
+                  <el-button @click="paths.splice(i, 1)" type="danger" plain>删除</el-button>
+                </div>
+                <el-button @click="paths.push('')" size="small">+ 添加源路径</el-button>
+              </div>
+              <div class="hint">支持配置多个源路径；路径须在 Docker 中以只读卷挂载到容器内同一位置。</div>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-label">
+                <div>扫描层级深度</div>
+                <div class="hint">0 表示只扫描源路径直接子目录；每 +1 多下钻一层。</div>
+              </div>
+              <el-input-number v-model="scanDepth" :min="0" :max="20" />
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-label">
+                <div>扫描并发数</div>
+                <div class="hint">
+                  同时并发抓取 DLsite 的作品数量，默认 5。数值越大越快，但更可能被 DLsite 限流。
+                </div>
+              </div>
+              <el-input-number v-model="scanConcurrency" :min="1" :max="20" />
+            </div>
+
+            <div class="actions">
+              <el-button type="primary" :loading="scanning" @click="doScan">立即扫描</el-button>
+              <el-button v-if="scanJob?.status === 'running' && !scanJob.paused" @click="doPause">
+                暂停
+              </el-button>
+              <el-button
+                v-if="scanJob?.status === 'running' && scanJob.paused"
+                type="warning"
+                @click="doResume"
+                >继续</el-button
+              >
+            </div>
+
+            <div v-if="scanJob && scanJob.status !== 'idle'" class="job-block">
+              <div class="job-title">扫描进度</div>
+              <div class="status-line">
+                <el-tag
+                  :type="
+                    scanJob.status === 'error'
+                      ? 'danger'
+                      : scanJob.status === 'done'
+                        ? 'success'
+                        : 'primary'
+                  "
+                >
+                  {{ scanJob.status }}
+                </el-tag>
+                <el-tag v-if="scanJob.status === 'running' && scanJob.paused" type="warning"
+                  >已暂停</el-tag
+                >
+                <span v-if="scanJob.status === 'running'" class="current">
+                  {{ scanJob.done }}/{{ scanJob.total }} — {{ scanJob.current }}
+                </span>
+              </div>
+              <el-progress
+                v-if="scanJob.total"
+                :percentage="Math.round((scanJob.done / scanJob.total) * 100)"
+              />
+              <!-- 本轮处置结果汇总：一眼看出哪些是跳过（没发请求）、哪些真的抓了 -->
+              <div v-if="scanOutcomes.length" class="outcomes">
+                <span v-for="o in scanOutcomes" :key="o.key" class="outcome" :class="o.cls">
+                  {{ o.key }} {{ o.value }}
+                </span>
+              </div>
+              <!-- 每条线程的实时执行情况 -->
+              <div v-if="scanJob.workers && scanJob.workers.length" class="workers">
+                <div v-for="w in scanJob.workers" :key="w.id" class="worker-line">
+                  <span class="w-id">线程{{ w.id + 1 }}</span>
+                  <span class="w-rj" :class="{ idle: !w.rj }">{{ w.rj || '空闲' }}</span>
+                  <span class="w-stage" :class="stageClass(w.result || w.stage)">{{
+                    w.result || w.stage
+                  }}</span>
+                </div>
+              </div>
+              <div v-if="scanJob.status === 'done' && scanJob.removed > 0" class="removed-note">
+                已移除 {{ scanJob.removed }} 个源文件夹已不存在的工作
+              </div>
+              <div v-if="scanJob.errors.length" class="errors">
+                <div v-for="(e, i) in scanJob.errors.slice(0, 20)" :key="i" class="err">⚠ {{ e }}</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. 抓取与封面 -->
+        <section
+          id="sec-fetch"
+          v-show="!isMobile || activeSection === 'fetch'"
+          class="settings-section"
+        >
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title">抓取与封面</div>
+              <div class="card-desc">网络代理、DLsite 页面模板、封面缓存目录与默认封面。</div>
+            </div>
+
+            <div class="field">
+              <div class="field-label">代理服务器（用于 DLsite 抓取）</div>
+              <el-input
+                v-model="proxy"
+                placeholder="http://host:port 或 socks5://host:port（留空则不使用代理）"
+              />
+              <div class="hint">仅作用于 DLsite 元数据抓取请求，不影响本地文件访问。</div>
+            </div>
+
+            <details class="adv">
+              <summary>高级：DLsite URL 模板</summary>
+              <div class="hint">一般无需修改，除非页面结构变化需要调整 URL 模板。</div>
+              <el-input
+                v-model="dlsite_base"
+                placeholder="https://www.dlsite.com"
+                style="margin-bottom: 8px"
+              />
+              <el-input v-model="dlsite_path" placeholder="/maniax/work/=/product_id/{rj}.html" />
+            </details>
+
+            <div class="field">
+              <div class="field-label">封面存储目录</div>
+              <el-input v-model="coverDir" placeholder="留空则使用默认目录（backend/data/covers）" />
+              <div class="hint">
+                下载的封面缓存存放路径，可填绝对路径。修改后新抓取的封面会保存到新位置，已存在的封面仍在原处。
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="field-label">默认封面（无封面作品兜底）</div>
+              <div class="hint">上传一张图片（jpg / png，≤50MB）。没有封面的作品会用此图作为封面。</div>
+              <div v-if="hasDefaultCover" class="def-cover">
+                <img :src="defaultCoverUrl()" alt="默认封面" />
+              </div>
+              <div class="def-cover-actions">
+                <el-button type="primary" @click="pickCoverFile">上传默认封面</el-button>
+                <el-button v-if="hasDefaultCover" type="danger" plain @click="doRemoveDefaultCover"
+                  >删除默认封面</el-button
+                >
+              </div>
+              <input
+                ref="coverFileInput"
+                type="file"
+                accept="image/jpeg,image/png"
+                style="display: none"
+                @change="onCoverFileChange"
+              />
+            </div>
+
+            <div class="actions">
+              <el-button :loading="coverRunning" @click="doCoverRedownload"
+                >重新下载缺失封面</el-button
+              >
+              <el-checkbox v-model="refreshStats" :disabled="coverRunning" class="stats-check">
+                更新评论、评分、销量数据
+              </el-checkbox>
+            </div>
+
+            <div v-if="coverJob && coverJob.status !== 'idle'" class="job-block">
+              <div class="job-title">封面重下进度</div>
+              <div class="status-line">
+                <el-tag
+                  :type="
+                    coverJob.status === 'error'
+                      ? 'danger'
+                      : coverJob.status === 'done'
+                        ? 'success'
+                        : 'primary'
+                  "
+                >
+                  {{ coverJob.status }}
+                </el-tag>
+                <span v-if="coverJob.status === 'running'" class="current">
+                  {{ coverJob.done }}/{{ coverJob.total }} — {{ coverJob.current }}
+                </span>
+              </div>
+              <el-progress
+                v-if="coverJob.total"
+                :percentage="Math.round((coverJob.done / coverJob.total) * 100)"
+              />
+              <div v-if="coverJob.status === 'done'" class="removed-note">
+                已下载 {{ coverJob.downloaded }} 个，跳过 {{ coverJob.skipped }} 个<template
+                  v-if="coverJob.statsUpdated"
+                >
+                  ，更新价格 / 评分 / 评论数 / 销量 {{ coverJob.statsUpdated }} 个</template
+                >
+              </div>
+              <div v-if="coverJob.errors.length" class="errors">
+                <div v-for="(e, i) in coverJob.errors.slice(0, 20)" :key="i" class="err">
+                  ⚠ {{ e }}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. 浏览与播放 -->
+        <section
+          id="sec-browse"
+          v-show="!isMobile || activeSection === 'browse'"
+          class="settings-section"
+        >
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title">浏览与播放</div>
+              <div class="card-desc">分页数量、快进步长与作品卡片密度。</div>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-label">
+                <div>每页加载数量</div>
+                <div class="hint">媒体库一次加载的作品数量，默认 20；向下滚动自动加载同样数量。</div>
+              </div>
+              <el-input-number v-model="pageSize" :min="1" :max="200" />
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-label">
+                <div>播放快进 / 快退秒数</div>
+                <div class="hint">底部播放条「快进 / 快退」按钮一次跳转的秒数，默认 15 秒。</div>
+              </div>
+              <el-input-number v-model="seekSeconds" :min="1" :max="300" />
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-label">
+                <div>作品卡片大小</div>
+                <div class="hint">影响媒体库、收藏与推荐卡片的宽度。</div>
+              </div>
+              <div class="card-size-ctrl">
+                <el-radio-group v-model="cardSize" size="small">
+                  <el-radio-button value="small">小</el-radio-button>
+                  <el-radio-button value="medium">中</el-radio-button>
+                  <el-radio-button value="large">大</el-radio-button>
+                  <el-radio-button value="custom">自定义</el-radio-button>
+                </el-radio-group>
+                <el-input-number
+                  v-if="cardSize === 'custom'"
+                  v-model="cardWidth"
+                  :min="80"
+                  :max="480"
+                  size="small"
+                  controls-position="right"
+                />
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-label">
+                <div>移动端锁定两列</div>
+                <div class="hint">
+                  勾选后移动端（宽度 ≤ 760px）无视上面选的小 / 中 / 大 / 自定义宽度， 一律每行两列展示；不勾选则按卡片尺寸实际展示。
+                </div>
+              </div>
+              <el-checkbox v-model="cardMobileTwoCol">移动端锁定为每行两列</el-checkbox>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. 外观 · 配色 -->
+        <section
+          id="sec-theme"
+          v-show="!isMobile || activeSection === 'theme'"
+          class="settings-section span-2"
+        >
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title">外观 · 配色</div>
+              <div class="card-desc">
+                主题色作用于导航栏、hover 框线、播放条、卡片下半部分与设置界面等全局底色；声优 /
+                类型标签是独立配色。每项可选预设色、用拾色器选色，或直接输入 16 进制色值（留空使用默认）。
+              </div>
+            </div>
+
+            <div v-for="item in COLOR_ITEMS" :key="item.key" class="setting-row">
+              <div class="setting-label">
+                <div>{{ item.label }}</div>
+                <div class="hint">{{ item.hint }}</div>
+              </div>
+              <div class="color-ctrl">
+                <span
+                  v-for="c in PRESET_COLORS"
+                  :key="c"
+                  class="swatch"
+                  :class="{ active: (themeColors[item.key] || '').toLowerCase() === c.toLowerCase() }"
+                  :style="{ background: c }"
+                  :title="c"
+                  @click="themeColors[item.key] = c"
+                />
+                <el-color-picker v-model="themeColors[item.key]" size="small" />
+                <el-input
+                  v-model="themeColors[item.key]"
+                  size="small"
+                  class="hex-input"
+                  placeholder="#RRGGBB"
+                />
+              </div>
+            </div>
+
+            <div class="color-reset">
+              <el-button size="small" @click="resetThemeColors">恢复默认配色</el-button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. 外观 · 材质与动效 -->
+        <section
+          id="sec-material"
+          v-show="!isMobile || activeSection === 'material'"
+          class="settings-section span-2"
+        >
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title">外观 · 材质与动效</div>
+              <div class="card-desc">
+                壁纸与全局模糊 / 透明度 / 动画时长。壁纸与模糊为全局设置（所有用户 / 设备一致）；桌面端与移动端各用一张壁纸，按窗口宽度自动切换。
+              </div>
+            </div>
+
+            <div class="material-grid">
+              <div v-for="wp in WALLPAPERS" :key="wp.kind" class="wallpaper-row">
+                <div class="wallpaper-label">{{ wp.label }}</div>
+                <div
+                  class="wallpaper-preview"
+                  :class="{ off: hasWallpaperOf(wp.kind) && !wallpaperEnabled[wp.kind] }"
+                >
+                  <img
+                    v-if="hasWallpaperOf(wp.kind)"
+                    :src="wallpaperPreview(wp.kind)"
+                    :alt="wp.label"
+                  />
+                  <span v-else class="wallpaper-empty">未设置</span>
+                </div>
+                <div class="wallpaper-actions">
+                  <el-button
+                    v-if="hasWallpaperOf(wp.kind)"
+                    size="small"
+                    :type="wallpaperEnabled[wp.kind] ? 'primary' : 'default'"
+                    plain
+                    :title="wallpaperEnabled[wp.kind] ? '点击停用' : '点击启用'"
+                    @click="toggleWallpaper(wp.kind)"
+                    >{{ wallpaperEnabled[wp.kind] ? '启用中' : '停用中' }}</el-button
+                  >
+                  <el-button size="small" type="primary" @click="pickWallpaper(wp.kind)"
+                    >上传</el-button
+                  >
+                  <el-button
+                    v-if="hasWallpaperOf(wp.kind)"
+                    size="small"
+                    type="danger"
+                    plain
+                    @click="doRemoveWallpaper(wp.kind)"
+                    >删除</el-button
+                  >
+                </div>
+              </div>
+              <input
+                ref="wallpaperFileInput"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                style="display: none"
+                @change="onWallpaperFileChange"
+              />
+
+              <div class="setting-row">
+                <div class="setting-label">
+                  <div>壁纸模糊</div>
+                  <div class="hint">壁纸本身的模糊程度，越大越柔和。拖动后立即生效。</div>
+                </div>
+                <el-slider v-model="wallpaperBlur" :min="0" :max="100" class="blur-slider" />
+              </div>
+              <div class="setting-row">
+                <div class="setting-label">
+                  <div>面板模糊</div>
+                  <div class="hint">
+                    作品卡片、导航栏、侧栏、播放栏、设置卡片等大色块面板的亚克力毛玻璃强度。 0
+                    表示关闭；无壁纸时面板后方的内容同样会被模糊。
+                  </div>
+                </div>
+                <el-slider v-model="panelBlur" :min="0" :max="100" class="blur-slider" />
+              </div>
+              <div class="setting-row">
+                <div class="setting-label">
+                  <div>面板透明度</div>
+                  <div class="hint">
+                    设置卡片 / 顶部栏 / 详情页信息区 / 播放器面板底色的不透明度，0 全透、100 完全不透明。
+                  </div>
+                </div>
+                <el-slider v-model="panelOpacity" :min="0" :max="100" class="blur-slider" />
+              </div>
+              <div class="setting-row">
+                <div class="setting-label">
+                  <div>标签模糊</div>
+                  <div class="hint">声优 / 类型标签的亚克力毛玻璃强度，与面板分开调节。</div>
+                </div>
+                <el-slider v-model="tagBlur" :min="0" :max="100" class="blur-slider" />
+              </div>
+              <div class="setting-row">
+                <div class="setting-label">
+                  <div>声优标签透明度</div>
+                  <div class="hint">声优标签底色的不透明度，越高越不透明（1-100%）。</div>
+                </div>
+                <el-slider v-model="actorTagOpacity" :min="1" :max="100" class="blur-slider" />
+              </div>
+              <div class="setting-row">
+                <div class="setting-label">
+                  <div>类型标签透明度</div>
+                  <div class="hint">作品类型标签（含卡片封面上的标签）底色的不透明度（1-100%）。</div>
+                </div>
+                <el-slider v-model="genreTagOpacity" :min="1" :max="100" class="blur-slider" />
+              </div>
+              <div class="setting-row">
+                <div class="setting-label">
+                  <div>文件列表透明度</div>
+                  <div class="hint">作品详情页文件列表底色的不透明度。</div>
+                </div>
+                <el-slider v-model="filelistOpacity" :min="0" :max="100" class="blur-slider" />
+              </div>
+              <div class="setting-row">
+                <div class="setting-label">
+                  <div>控件透明度</div>
+                  <div class="hint">输入框、按钮、标签底色等控件的不透明度，0 全透、100 完全不透明。</div>
+                </div>
+                <el-slider v-model="controlOpacity" :min="0" :max="100" class="blur-slider" />
+              </div>
+              <div class="setting-row">
+                <div class="setting-label">
+                  <div>动画时长</div>
+                  <div class="hint">
+                    全站动画 / 过渡的时长（0-1 秒），如文件列表展开收起、图片模式收放、
+                    hover 反馈等。0 秒表示关闭动画。
+                  </div>
+                </div>
+                <div class="anim-ctrl">
+                  <el-slider
+                    v-model="animationDuration"
+                    :min="0"
+                    :max="1"
+                    :step="0.05"
+                    class="blur-slider"
+                  />
+                  <span class="anim-value">{{ animationDuration.toFixed(2) }}s</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. 相关推荐 -->
+        <section
+          id="sec-recommend"
+          v-show="!isMobile || activeSection === 'recommend'"
+          class="settings-section"
+        >
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title">相关推荐</div>
+              <div class="card-desc">作品详情页的相关作品推荐，可手动触发重新计算。</div>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-label">
+                <div>开启相关推荐</div>
+                <div class="hint">在作品详情页的文件列表下方展示相关作品推荐。</div>
+              </div>
+              <el-switch v-model="recEnabled" />
+            </div>
+            <div class="setting-row">
+              <div class="setting-label">
+                <div>扫描完成后自动计算</div>
+                <div class="hint">每次作品库扫描完成后自动更新推荐关系。</div>
+              </div>
+              <el-switch v-model="recAutoCalc" />
+            </div>
+            <div class="setting-row">
+              <div class="setting-label">
+                <div>立即计算</div>
+                <div class="hint">手动重新计算所有作品的推荐关系，无需等待扫描。</div>
+              </div>
+              <el-button :loading="recCalcRunning" @click="doRecommendationCalc"
+                >立即计算推荐</el-button
+              >
+            </div>
+            <div v-if="recJob && recJob.status !== 'idle'" class="rec-status">
+              <div class="status-line">
+                <el-tag
+                  :type="
+                    recJob.status === 'error'
+                      ? 'danger'
+                      : recJob.status === 'done'
+                        ? 'success'
+                        : 'primary'
+                  "
+                >
+                  {{ recJob.status }}
+                </el-tag>
+                <span v-if="recJob.status === 'running'" class="current"
+                  >正在计算 {{ recJob.done }}/{{ recJob.total }}</span
+                >
+                <span v-else-if="recJob.status === 'done' && recJob.skipped" class="current">
+                  作品数据未变化，已跳过计算（{{ recJob.total }} 部）
+                </span>
+                <span v-else-if="recJob.status === 'done'" class="current">
+                  已为 {{ recJob.total }} 个作品生成 {{ recJob.rows }} 条推荐
+                </span>
+              </div>
+              <div v-if="recJob.errors.length" class="errors">
+                <div v-for="(e, i) in recJob.errors.slice(0, 10)" :key="i" class="err">⚠ {{ e }}</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7. 维护 -->
+        <section
+          id="sec-maintain"
+          v-show="!isMobile || activeSection === 'maintain'"
+          class="settings-section"
+        >
+          <div class="card danger-card">
+            <div class="card-head">
+              <div class="card-title">维护</div>
+              <div class="card-desc">
+                清空媒体库会删除所有作品元数据与封面缓存文件；播放历史与播放计数保留，重新扫描后自动接回。
+              </div>
+            </div>
+            <div class="actions">
+              <el-button type="danger" plain :loading="resetting" @click="doReset"
+                >清空媒体库</el-button
+              >
+            </div>
+          </div>
+        </section>
       </div>
     </div>
 
@@ -413,6 +608,7 @@ import { useSettingsStore } from '../stores/settings'
 import { useLibraryStore } from '../stores/library'
 import { usePlayerStore } from '../stores/player'
 import { useAppearance } from '../composables/useAppearance'
+import { useIsMobile } from '../composables/useIsMobile'
 import {
   startScan,
   scanEventsUrl,
@@ -433,6 +629,56 @@ import type { ScanJob, CoverJob, RecommendationJob, CardSize, WallpaperKind, App
 const store = useSettingsStore()
 const library = useLibraryStore()
 const player = usePlayerStore()
+
+/** 设置分区：顺序即导航与内容的排列顺序；移动端按此顺序横向切换 */
+const SETTINGS_SECTIONS = [
+  { id: 'media', label: '媒体库与扫描' },
+  { id: 'fetch', label: '抓取与封面' },
+  { id: 'browse', label: '浏览与播放' },
+  { id: 'theme', label: '外观 · 配色' },
+  { id: 'material', label: '外观 · 材质与动效' },
+  { id: 'recommend', label: '相关推荐' },
+  { id: 'maintain', label: '维护' },
+] as const
+type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number]['id']
+
+const isMobile = useIsMobile()
+const activeSection = ref<SettingsSectionId>('media')
+
+/** 桌面：滚动到分区锚点；移动端：切换分区（只显示当前分区） */
+let sectionLockUntil = 0
+function goSection(id: SettingsSectionId) {
+  activeSection.value = id
+  if (isMobile.value) {
+    window.scrollTo({ top: 0, behavior: 'auto' })
+    return
+  }
+  // 平滑滚动期间锁定高亮，避免导航在动画途中反复跳动
+  sectionLockUntil = Date.now() + 700
+  document.getElementById(`sec-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+/**
+ * 桌面档滚动时高亮当前分区（移动端单分区显示，无需跟随）。
+ * rAF 节流，避免滚动期间反复读取布局。
+ */
+let sectionScrollTick = false
+function onSettingsScroll() {
+  if (sectionScrollTick || isMobile.value) return
+  if (Date.now() < sectionLockUntil) return
+  sectionScrollTick = true
+  requestAnimationFrame(() => {
+    sectionScrollTick = false
+    const line = 96
+    let current: SettingsSectionId = SETTINGS_SECTIONS[0].id
+    for (const s of SETTINGS_SECTIONS) {
+      const el = document.getElementById(`sec-${s.id}`)
+      if (el && el.getBoundingClientRect().top <= line) current = s.id
+    }
+    if (activeSection.value !== current) activeSection.value = current
+  })
+}
+
 const paths = ref<string[]>([])
 const scanDepth = ref(2)
 const scanConcurrency = ref(5)
@@ -750,9 +996,11 @@ onMounted(async () => {
   await refreshWallpapers() // 只探测，不换版本号，避免进入本页时壁纸重载闪屏
   await nextTick()
   suppressAutoSave = false
+  window.addEventListener('scroll', onSettingsScroll, { passive: true })
 })
 
 onUnmounted(() => {
+  window.removeEventListener('scroll', onSettingsScroll)
   clearAutoSaveTimers()
   clearWallpaperBlurPreview()
   clearWallpaperEnabledPreview()
@@ -1039,11 +1287,102 @@ function resetThemeColors() {
 </script>
 
 <style scoped>
+/* ---- 页面骨架：桌面为「左导航 + 两列卡片」，窄屏退化为单列 ---- */
 .settings {
+  max-width: 1200px;
+  margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: 16px;
-  max-width: 720px;
+}
+.settings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.settings-head h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+/* 保存入口：页面顶部常驻，不必滚到页尾 */
+.save-chip {
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color var(--anim-duration) ease, border-color var(--anim-duration) ease,
+    background var(--anim-duration) ease;
+}
+.save-chip:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+.save-chip.pending {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.save-chip:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.settings-shell {
+  display: grid;
+  grid-template-columns: 156px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.settings-nav {
+  position: sticky;
+  top: 76px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+.nav-item {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color var(--anim-duration) ease, background var(--anim-duration) ease;
+}
+.nav-item:hover {
+  color: var(--text);
+}
+.nav-item.active {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.settings-body {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+  min-width: 0;
+}
+.settings-section {
+  min-width: 0;
+  scroll-margin-top: 96px;
+}
+.settings-section.span-2 {
+  grid-column: 1 / -1;
 }
 .card {
   background: var(--panel);
@@ -1056,34 +1395,80 @@ function resetThemeColors() {
 }
 .card-title {
   font-weight: 600;
-  font-size: 16px;
+  font-size: 15px;
+  color: var(--accent);
 }
-/* ---- 系统设置大模块：外层一张卡，内部各设置项用细线分隔 ---- */
-.big-card {
-  gap: 6px;
-}
-.big-title {
-  font-size: 17px;
-}
-.big-card-body {
+.card-head {
   display: flex;
   flex-direction: column;
+  gap: 4px;
 }
-.big-card-body .sub-card {
-  background: transparent;
-  border: none;
-  border-radius: 0;
-  padding: 14px 0;
+.card-desc {
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+/* 字段块：标签在上、输入控件通栏（源路径 / 代理 / 封面目录等长输入项） */
+.field {
+  display: flex;
+  flex-direction: column;
   gap: 8px;
+  padding: 10px 0;
   border-top: 1px solid var(--border);
 }
-.big-card-body .sub-card:first-child {
-  border-top: none;
-  padding-top: 2px;
-}
-.big-card-body .sub-card .card-title {
+.field-label {
   font-size: 14px;
+}
+/* 低频项折叠，避免长 URL 模板占版面 */
+.adv {
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+.adv summary {
+  font-size: 13px;
+  color: var(--muted);
+  cursor: pointer;
+  list-style: none;
+}
+.adv summary::-webkit-details-marker {
+  display: none;
+}
+.adv summary::before {
+  content: '▸ ';
   color: var(--accent);
+}
+.adv[open] summary::before {
+  content: '▾ ';
+}
+.adv[open] summary {
+  margin-bottom: 8px;
+  color: var(--text);
+}
+/* 任务进度块：内联在触发按钮下方，不再单独成卡 */
+.job-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.16);
+}
+.job-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+}
+/* 材质卡内部两列：壁纸行与滑杆各占一格，窄屏回落单列 */
+.material-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 32px;
+}
+.material-grid .setting-row {
+  align-items: center;
+  min-height: 52px;
 }
 .paths {
   display: flex;
@@ -1409,6 +1794,116 @@ function resetThemeColors() {
 .save-toast-leave-to {
   opacity: 0;
   transform: translate(-50%, 12px);
+}
+
+/* ---- 平板 / 窄屏：左导航改为顶部横滑分区签，内容回落单列 ---- */
+@media (max-width: 1024px) {
+  .settings-shell {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .settings-nav {
+    top: 68px;
+    flex-direction: row;
+    overflow-x: auto;
+    gap: 6px;
+    padding: 6px;
+    border-radius: 12px;
+    scrollbar-width: none;
+  }
+  .settings-nav::-webkit-scrollbar {
+    display: none;
+  }
+  .nav-item {
+    padding: 7px 12px;
+  }
+  .settings-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .settings-section.span-2 {
+    grid-column: auto;
+  }
+  .settings-section {
+    scroll-margin-top: 130px;
+  }
+  .material-grid {
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: 0;
+  }
+}
+/* 1000px 以下顶栏会换成两行，签条要跟着下移，否则被压住 */
+@media (max-width: 1000px) and (min-width: 761px) {
+  .settings-nav {
+    top: 104px;
+  }
+}
+/* ---- 移动端：单分区视图（其余分区 v-show 隐藏） ---- */
+@media (max-width: 760px) {
+  .settings {
+    gap: 12px;
+  }
+  .settings-head h2 {
+    font-size: 18px;
+  }
+  .settings-shell {
+    gap: 10px;
+  }
+  .settings-nav {
+    top: 56px;
+  }
+  .card {
+    padding: 14px;
+    border-radius: 12px;
+  }
+  /* 设置项：标签在上、控件通栏，长说明不再把控件挤出卡片 */
+  .setting-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px 0;
+  }
+  .setting-label {
+    flex: 0 0 auto;
+  }
+  .blur-slider,
+  .anim-ctrl {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+  .card-size-ctrl,
+  .color-ctrl {
+    justify-content: flex-start;
+    width: 100%;
+  }
+  .path-row {
+    flex-wrap: wrap;
+  }
+  .wallpaper-label {
+    width: 84px;
+  }
+  .wallpaper-preview {
+    width: 104px;
+    height: 58px;
+  }
+  /* iOS 聚焦输入框会自动放大页面，移动端字号固定 16px */
+  .settings :deep(.el-input__inner),
+  .settings :deep(.el-textarea__inner) {
+    font-size: 16px;
+  }
+  .job-block .worker-line {
+    flex-wrap: wrap;
+  }
+  /* 底部有可拖动浮球，保存提示改到顶部签条下方 */
+  .save-toast {
+    top: 108px;
+    bottom: auto !important;
+    font-size: 13px;
+    padding: 8px 10px 8px 14px;
+  }
+  .save-toast-enter-from,
+  .save-toast-leave-to {
+    transform: translate(-50%, -12px);
+  }
 }
 
 /*
