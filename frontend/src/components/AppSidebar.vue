@@ -2,15 +2,16 @@
   <aside class="sidebar" :class="{ collapsed }">
     <!-- 网站图标 + 站名：点击回媒体库首页 -->
     <router-link to="/" class="sidebar-brand" title="返回首页" @click="onNavigate">
-      <SiteIcon :size="34" :radius="9" />
+      <span class="sidebar-brand-slot"><SiteIcon :size="28" :radius="8" /></span>
       <span class="sidebar-brand-name">Yuzuki</span>
     </router-link>
 
     <div class="sidebar-scroll">
+      <div class="sidebar-group-label">分类</div>
       <FilterMenu
         variant="nav"
         icon="group"
-        label="全部社团"
+        label="社团"
         :collapsed="collapsed"
         :items="circles"
         :active-values="activeOf('circle')"
@@ -19,7 +20,7 @@
       <FilterMenu
         variant="nav"
         icon="series"
-        label="全部系列"
+        label="系列"
         :collapsed="collapsed"
         :items="series"
         :active-values="activeOf('series')"
@@ -28,7 +29,7 @@
       <FilterMenu
         variant="nav"
         icon="actor"
-        label="全部声优"
+        label="声优"
         :collapsed="collapsed"
         :items="actors"
         :active-values="activeOf('actor')"
@@ -37,7 +38,7 @@
       <FilterMenu
         variant="nav"
         icon="tag"
-        label="全部标签"
+        label="标签"
         :collapsed="collapsed"
         :items="tags"
         :active-values="activeOf('tag')"
@@ -55,7 +56,6 @@
         <SidebarIcon name="star" />
         <span class="sidebar-label">我的收藏</span>
       </router-link>
-      <!-- 管理功能仅桌面端提供（移动端由路由守卫拦截 /admin） -->
       <router-link
         to="/history"
         class="sidebar-item"
@@ -68,34 +68,6 @@
     </div>
 
     <div class="sidebar-bottom">
-      <div ref="userWrapRef" class="sidebar-user-wrap">
-        <button
-          ref="userBtnRef"
-          type="button"
-          class="sidebar-item sidebar-user-btn"
-          :class="{ open: menuOpen }"
-          :title="collapsed ? auth.user?.username : undefined"
-          @click="toggleMenu"
-        >
-          <span class="avatar">{{ initial }}</span>
-          <span class="sidebar-label user-name">{{ auth.user?.username }}</span>
-          <span class="caret">▸</span>
-        </button>
-        <!--
-          用户菜单：挂到 body 上。侧栏本身带 backdrop-filter，会形成新的背景根，
-          弹层留在侧栏内部时 backdrop-filter 只能模糊到侧栏自己的底色（看起来没有毛玻璃）。
-        -->
-        <Teleport to="body">
-          <Transition name="user-menu">
-            <div v-if="menuOpen" ref="userMenuRef" class="sidebar-user-menu" :style="menuStyle">
-              <button class="user-menu-item" @click="onCommand('change-password')">修改密码</button>
-              <div class="user-menu-divider" />
-              <button class="user-menu-item danger" @click="onCommand('logout')">退出登录</button>
-            </div>
-          </Transition>
-        </Teleport>
-      </div>
-
       <!-- 管理功能仅桌面端提供（移动端由路由守卫拦截 /admin） -->
       <router-link
         v-if="!isMobile"
@@ -117,6 +89,36 @@
         <SidebarIcon name="settings" />
         <span class="sidebar-label">设置</span>
       </router-link>
+
+      <div class="sidebar-bottom-sep" />
+
+      <div ref="userWrapRef" class="sidebar-user-wrap">
+        <button
+          ref="userBtnRef"
+          type="button"
+          class="sidebar-item sidebar-user-btn"
+          :class="{ open: menuOpen }"
+          :title="collapsed ? auth.user?.username : undefined"
+          @click="toggleMenu"
+        >
+          <span class="avatar">{{ initial }}</span>
+          <span class="sidebar-label user-name">{{ auth.user?.username }}</span>
+          <SidebarIcon name="chevron" class="user-caret" :class="{ open: menuOpen }" />
+        </button>
+        <!--
+          用户菜单：挂到 body 上。侧栏本身带 backdrop-filter，会形成新的背景根，
+          弹层留在侧栏内部时 backdrop-filter 只能模糊到侧栏自己的底色（看起来没有毛玻璃）。
+        -->
+        <Teleport to="body">
+          <Transition name="user-menu">
+            <div v-if="menuOpen" ref="userMenuRef" class="sidebar-user-menu" :style="menuStyle">
+              <button class="user-menu-item" @click="onCommand('change-password')">修改密码</button>
+              <div class="user-menu-divider" />
+              <button class="user-menu-item danger" @click="onCommand('logout')">退出登录</button>
+            </div>
+          </Transition>
+        </Teleport>
+      </div>
     </div>
   </aside>
 </template>
@@ -270,7 +272,7 @@ function onCommand(cmd: string) {
   top: 0;
   display: flex;
   flex-direction: column;
-  background: var(--panel);
+  background: var(--sidebar-bg);
   border-right: 1px solid var(--border);
   /* 收起比展开更干脆一点；仍跟随全局「动画时长」设置 */
   transition: width calc(var(--anim-duration) * 0.65) ease, transform var(--anim-duration);
@@ -283,11 +285,21 @@ function onCommand(cmd: string) {
   flex-shrink: 0;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 12px 15px 6px;
+  gap: 8px;
+  /* 左右 10px 与内容区的容器内边距对齐，再加 8px 让图标落进 24px 前导槽位 */
+  margin: 0 10px;
+  padding: 12px 8px 10px;
   overflow: hidden;
   text-decoration: none;
   -webkit-tap-highlight-color: transparent;
+}
+/* 槽位固定 24px：与条目图标同一中心线，站名与条目文字左边缘也对齐 */
+.sidebar-brand-slot {
+  width: 24px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .sidebar-brand:hover,
 .sidebar-brand:focus,
@@ -297,7 +309,7 @@ function onCommand(cmd: string) {
   outline: none;
 }
 .sidebar-brand-name {
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 700;
   color: var(--accent);
   letter-spacing: 0.5px;
@@ -312,10 +324,10 @@ function onCommand(cmd: string) {
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 14px 10px;
+  padding: 6px 10px 8px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
 }
 /* 滚动条在深色侧栏里太重，细一点 */
 .sidebar-scroll::-webkit-scrollbar {
@@ -327,7 +339,7 @@ function onCommand(cmd: string) {
 }
 .sidebar-sep {
   height: 1px;
-  margin: 8px 6px;
+  margin: 8px 8px;
   background: var(--border);
   flex-shrink: 0;
 }
@@ -336,34 +348,56 @@ function onCommand(cmd: string) {
 }
 .sidebar-bottom {
   flex-shrink: 0;
-  padding: 10px;
+  padding: 8px 10px 10px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
+}
+/* 导航组与账户卡之间的分隔：账户是「身份」不是「导航」，这里断一层 */
+.sidebar-bottom-sep {
+  height: 1px;
+  margin: 6px 8px;
+  background: var(--border);
+  flex-shrink: 0;
+}
+.sidebar.collapsed .sidebar-bottom-sep {
+  margin: 6px 4px;
+}
+/* 收起态：图标要落在 64px 栏的中心线上（10 + 10 + 3 + 9 = 32） */
+.sidebar.collapsed .sidebar-item {
+  padding: 0 10px;
+}
+.sidebar.collapsed .sidebar-brand {
+  padding-left: 10px;
 }
 .sidebar-user-wrap {
   position: relative;
 }
+/* 头像 26px 比 24px 槽位宽 2px，左右各 -1px 把中心线压回槽位正中 */
 .sidebar-user-btn .avatar {
-  width: 24px;
-  height: 24px;
+  margin: 0 -1px;
   font-size: 13px;
 }
-.caret {
-  margin-left: auto;
+/* 账户行展开箭头：14px 线性 chevron（菜单向上弹出，展开时箭头转向上） */
+.sidebar-user-btn .sidebar-icon.user-caret {
+  width: 14px;
+  height: 14px;
+  margin: 0 0 0 auto;
   color: var(--muted);
-  font-size: 25px;
-  line-height: 1;
-  flex-shrink: 0;
-  transform: rotate(180deg);
-  transition: transform var(--anim-duration) ease,
+  flex: none;
+  transform: rotate(0deg);
+  transition: transform var(--anim-duration) ease, color var(--anim-duration) ease,
     opacity calc(var(--anim-duration) * 0.65) ease;
 }
-/* 菜单从侧栏右侧弹出：收起时三角指向内部，展开后指向外部（与筛选条目一致） */
-.sidebar-user-btn.open .caret {
-  transform: rotate(0deg);
+/* 菜单展开时按钮本身也点亮一层，和选中态同一套中性底 */
+.sidebar-user-btn.open {
+  background: rgba(232, 235, 240, 0.07);
 }
-.sidebar.collapsed .caret {
+.sidebar-user-btn.open .sidebar-icon.user-caret {
+  color: var(--text);
+  transform: rotate(-90deg);
+}
+.sidebar.collapsed .sidebar-icon.user-caret {
   opacity: 0;
 }
 .user-name {

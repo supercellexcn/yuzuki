@@ -18,7 +18,7 @@
         <SidebarIcon v-if="icon" :name="icon" />
         <span class="sidebar-label">{{ label }}</span>
         <span v-if="hasActive" class="sidebar-badge">{{ activeValues.length }}</span>
-        <span class="sidebar-caret" :class="{ open: visible }">▸</span>
+        <SidebarIcon name="chevron" class="sidebar-caret" :class="{ open: visible }" />
       </button>
       <el-button v-else :type="hasActive ? 'primary' : 'default'" plain size="default">
         {{ label }}<span class="caret">▾</span>
@@ -141,16 +141,20 @@ function onPopoverWheel(e: WheelEvent) {
 </script>
 
 <style scoped>
-/* 右侧三角形：默认指向左边，弹层展开后指向右边 */
-.sidebar-caret {
-  font-size: 25px;
-  line-height: 1;
-  transform: rotate(180deg);
-  transition: transform calc(var(--anim-duration) * 0.8) ease,
+/* 与账户行同一套线性箭头：弹层从右侧弹出，展开时转向下 */
+.filter-nav .sidebar-caret {
+  width: 12px;
+  height: 12px;
+  margin: 0 2px 0 0;
+  color: var(--muted);
+  flex: none;
+  transform: rotate(0deg);
+  transition: transform calc(var(--anim-duration) * 0.8) ease, color var(--anim-duration) ease,
     opacity calc(var(--anim-duration) * 0.65) ease;
 }
-.sidebar-caret.open {
-  transform: rotate(0deg);
+.filter-nav .sidebar-caret.open {
+  color: var(--text);
+  transform: rotate(90deg);
 }
 .caret {
   color: var(--muted);

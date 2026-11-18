@@ -255,7 +255,11 @@ export function useAppearance() {
     setVar('--acrylic-filter', `blur(${panelBlur}px) saturate(1.7)`)
     setVar('--tag-acrylic-filter', `blur(${tagBlur}px) saturate(1.8)`)
     // 不透明度始终生效：有壁纸时透出壁纸，没壁纸时透出页面底色，不能因为没壁纸就把效果整个拿掉
-    root.style.setProperty('--panel-alpha', String(pct(s.panel_opacity, DEFAULT_PANEL_OPACITY)))
+    const panelAlpha = pct(s.panel_opacity, DEFAULT_PANEL_OPACITY)
+    root.style.setProperty('--panel-alpha', String(panelAlpha))
+    // 侧栏留白多，壁纸容易把空白区染成灰绿色，这里在面板不透明度上再加一档；
+    // 模糊不变，只让侧栏底色更实
+    root.style.setProperty('--sidebar-alpha', String(Math.min(1, panelAlpha + 0.28)))
     root.style.setProperty(
       '--filelist-alpha',
       String(pct(s.filelist_opacity, DEFAULT_FILELIST_OPACITY))

@@ -306,6 +306,9 @@ function scrollToTop() {
   --panel-rgb: 27, 30, 36;
   --panel-alpha: 1;
   --panel: rgba(var(--panel-rgb), var(--panel-alpha));
+  /* 侧栏比其他面板更实一档：侧栏内容少、留白大，壁纸透上来会把空白区染成灰绿色 */
+  --sidebar-alpha: 1;
+  --sidebar-bg: rgba(var(--panel-rgb), var(--sidebar-alpha));
   /* 面板上的文字色：由 useAppearance 按实际面板色取对比度更高的黑/白 */
   --panel-fg: #e8ebf0;
   /* 面板上的次要文字（字段名 / 说明）：面板前景色降不透明度，由 useAppearance 下发 */
@@ -846,12 +849,13 @@ body {
  * 收起时只渲染图标，因此这里不需要再隐藏标签。
  */
 .sidebar-item {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
-  min-height: 40px;
-  padding: 0 12px;
+  min-height: 36px;
+  padding: 0 8px;
   /* 收起时靠容器宽度从右往左裁掉文字，图标保持原位 */
   overflow: hidden;
   border: none;
@@ -859,27 +863,72 @@ body {
   background: transparent;
   color: var(--text);
   font-family: inherit;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   text-align: left;
   text-decoration: none;
   cursor: pointer;
   transition: background var(--anim-duration), color var(--anim-duration);
 }
+/* hover / 选中都用中性前景色叠底：主题色半透明块会与半透明面板叠成脏色 */
 .sidebar-item:hover {
-  background: rgba(35, 39, 47, 0.65);
-  color: var(--accent);
+  background: rgba(232, 235, 240, 0.045);
+  color: var(--text);
 }
 .sidebar-item.is-active,
 .sidebar-item.router-link-active {
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-weight: 600;
+  background: rgba(232, 235, 240, 0.07);
+  color: var(--text);
+  font-weight: 500;
+}
+/* 选中标识：左侧 3px 主题色指示条，只给图标上主题色，文字保持主色 */
+.sidebar-item.is-active::before,
+.sidebar-item.router-link-active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 3px;
+  height: 18px;
+  border-radius: 2px;
+  background: var(--accent);
+  transform: translateY(-50%);
 }
 .sidebar-icon {
   width: 20px;
   height: 20px;
   flex-shrink: 0;
+}
+/*
+ * 侧栏条目内部：18px 图标 + 左右各 3px 外边距 = 24px 前导槽位。
+ * 头像 26px 用 -1px 负外边距压回同一槽位，保证整栏图标中心与文字左边缘对齐。
+ */
+.sidebar-item .sidebar-icon {
+  width: 18px;
+  height: 18px;
+  margin: 0 3px;
+  color: var(--muted);
+  stroke-width: 1.75;
+}
+.sidebar-item:hover .sidebar-icon {
+  color: var(--text);
+}
+.sidebar-item.is-active .sidebar-icon,
+.sidebar-item.router-link-active .sidebar-icon {
+  color: var(--accent);
+}
+/* 侧栏分组小标题（分类 / 导航）：收起时淡出 */
+.sidebar-group-label {
+  padding: 10px 8px 4px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  opacity: 0.75;
+  white-space: nowrap;
+  transition: opacity calc(var(--anim-duration) * 0.65) ease;
+}
+.sidebar.collapsed .sidebar-group-label {
+  opacity: 0;
 }
 .sidebar-label {
   flex: 1;
