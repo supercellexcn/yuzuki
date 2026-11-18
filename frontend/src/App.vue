@@ -379,7 +379,13 @@ html.has-acrylic .sidebar,
 html.has-acrylic .sidebar-user-menu,
 html.has-acrylic .bottom-player,
 html.has-acrylic .mobile-dock,
-html.has-acrylic .work-card,
+/*
+ * 作品卡片：毛玻璃只挂在卡片下半部分的信息区 .meta 上，封面区不参与。
+ * 封面是不透明图片，模糊挂在卡片根节点时那块结果会被完全挡住、纯属白算；
+ * 图片模式下封面就是整张卡，等于 100% 浪费。挂到 .meta 后，图片模式把信息区
+ * 收成 0 高，模糊工作量同步归零，视觉与原来完全一致（高光渐变原本也只在信息区可见）。
+ */
+html.has-acrylic .work-card > .meta,
 html.has-acrylic .pl-panel,
 html.has-acrylic .header,
 /* 系统设置里的子卡片是透明分隔行，叠加 backdrop-filter 会在壁纸上透出一块色斑 */
