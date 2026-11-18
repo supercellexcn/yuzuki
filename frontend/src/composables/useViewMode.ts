@@ -35,6 +35,17 @@ watch(imageOnly, (v) => {
   syncHtmlClass(v)
 })
 
+/**
+ * 图片模式收放动画的时长（毫秒），用于等布局稳定后再做校准。
+ * 读取全局的 `--anim-duration`（设置里可调，0-1 秒），再留 80ms 余量。
+ */
+export function imageModeSettleDelay(): number {
+  const raw = getComputedStyle(document.documentElement).getPropertyValue('--anim-duration').trim()
+  const sec = Number.parseFloat(raw)
+  if (!Number.isFinite(sec)) return 330
+  return Math.min(Math.max(sec, 0), 1) * 1000 + 80
+}
+
 export function useViewMode() {
   return {
     imageOnly,

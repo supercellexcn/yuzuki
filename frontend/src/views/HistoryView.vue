@@ -60,6 +60,7 @@ import { getPlays, authedUrl } from '../api'
 import type { PlayRecord } from '../api/types'
 import BackButton from '../components/BackButton.vue'
 import WorkCard from '../components/WorkCard.vue'
+import { imageModeSettleDelay, useViewMode } from '../composables/useViewMode'
 
 const router = useRouter()
 const items = ref<PlayRecord[]>([])
@@ -88,6 +89,20 @@ watch(view, (v) => {
   }
   // 列表 / 卡片切换会改变页面高度，切回卡片时可能又不足一屏
   void fillViewport()
+})
+
+/*
+ * 图片模式（M）收起卡片信息区同样会改变整页高度：原本能滚动的列表可能缩到一屏以内，
+ * 没有滚动条就派发不出 scroll 事件，滚动加载随之失效。切换后补一次，等收放动画
+ * 结束（--anim-duration）再校准一次，避免中途余量偏大提前收手。
+ */
+const { imageOnly } = useViewMode()
+let alive = true
+watch(imageOnly, async () => {
+  void fillViewport()
+  window.setTimeout(() => {
+    if (alive) void fillViewport()
+  }, imageModeSettleDelay())
 })
 
 const hasMore = computed(() => total.value > items.value.length)
@@ -162,6 +177,7 @@ onMounted(() => {
   window.addEventListener('resize', onResize, { passive: true })
 })
 onUnmounted(() => {
+  alive = false
   window.removeEventListener('scroll', onScroll)
   window.removeEventListener('resize', onResize)
 })

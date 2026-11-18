@@ -54,6 +54,7 @@ import { useLibraryStore } from '../stores/library'
 import { useAuthStore } from '../stores/auth'
 import type { FilterCondType } from '../api/types'
 import WorkCard from '../components/WorkCard.vue'
+import { imageModeSettleDelay, useViewMode } from '../composables/useViewMode'
 
 const store = useLibraryStore()
 const auth = useAuthStore()
@@ -183,6 +184,23 @@ async function fillViewport() {
 function onResize() {
   void fillViewport()
 }
+
+/*
+ * 图片模式（M）收起卡片下半部分信息区，整页高度骤降：本来要靠滚动才加载下一页的列表
+ * 可能正好缩到一屏以内，此时既没有滚动条、也派发不出 scroll 事件，滚动加载就彻底失效
+ * （补页只挂在激活 / 列表落库 / resize 上，切图片模式一个都不会触发）。
+ * 切换后先按当前布局补一次页；收放动画期间高度还在变小，动画结束后再校准一次，
+ * 避免中途算出的余量偏大而提前收手。fillViewport 自带串行与幂等判断，重复调用安全。
+ */
+const { imageOnly } = useViewMode()
+watch(imageOnly, async () => {
+  if (!active.value) return
+  await nextTick()
+  void fillViewport()
+  window.setTimeout(() => {
+    if (active.value) void fillViewport()
+  }, imageModeSettleDelay())
+})
 
 // 每次列表成功落库都校准一次是否需要补页。
 // 不能挂在 loading 的 true→false 边沿：筛选 / 搜索 / 清空请求可能重叠，
