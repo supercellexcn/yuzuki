@@ -1,16 +1,15 @@
 <template>
-  <div class="settings" @mouseleave.capture="onSettingsMouseLeave">
+  <div class="settings" @focusout="onSettingsFocusOut" @mouseleave.capture="onSettingsMouseLeave">
     <div class="settings-head">
       <h2>应用设置</h2>
       <button
         type="button"
         class="save-chip"
-        :class="{ pending: autoSavePending }"
         :disabled="saving"
         title="立即保存设置"
         @click="save()"
       >
-        {{ saving ? '保存中…' : autoSavePending ? `${autoSaveSeconds} 秒后自动保存` : '保存设置' }}
+        {{ saving ? '保存中…' : '保存设置' }}
       </button>
     </div>
 
@@ -417,7 +416,13 @@
                   <div>壁纸模糊</div>
                   <div class="hint">壁纸本身的模糊程度，越大越柔和。拖动后立即生效。</div>
                 </div>
-                <el-slider v-model="wallpaperBlur" :min="0" :max="100" class="blur-slider" />
+                <el-slider
+                  v-model="wallpaperBlur"
+                  :min="0"
+                  :max="100"
+                  class="blur-slider"
+                  @change="onSliderCommit"
+                />
               </div>
               <div class="setting-row">
                 <div class="setting-label">
@@ -427,7 +432,13 @@
                     表示关闭；无壁纸时面板后方的内容同样会被模糊。
                   </div>
                 </div>
-                <el-slider v-model="panelBlur" :min="0" :max="100" class="blur-slider" />
+                <el-slider
+                  v-model="panelBlur"
+                  :min="0"
+                  :max="100"
+                  class="blur-slider"
+                  @change="onSliderCommit"
+                />
               </div>
               <div class="setting-row">
                 <div class="setting-label">
@@ -436,42 +447,78 @@
                     设置卡片 / 顶部栏 / 详情页信息区 / 播放器面板底色的不透明度，0 全透、100 完全不透明。
                   </div>
                 </div>
-                <el-slider v-model="panelOpacity" :min="0" :max="100" class="blur-slider" />
+                <el-slider
+                  v-model="panelOpacity"
+                  :min="0"
+                  :max="100"
+                  class="blur-slider"
+                  @change="onSliderCommit"
+                />
               </div>
               <div class="setting-row">
                 <div class="setting-label">
                   <div>标签模糊</div>
                   <div class="hint">声优 / 类型标签的亚克力毛玻璃强度，与面板分开调节。</div>
                 </div>
-                <el-slider v-model="tagBlur" :min="0" :max="100" class="blur-slider" />
+                <el-slider
+                  v-model="tagBlur"
+                  :min="0"
+                  :max="100"
+                  class="blur-slider"
+                  @change="onSliderCommit"
+                />
               </div>
               <div class="setting-row">
                 <div class="setting-label">
                   <div>声优标签透明度</div>
                   <div class="hint">声优标签底色的不透明度，越高越不透明（1-100%）。</div>
                 </div>
-                <el-slider v-model="actorTagOpacity" :min="1" :max="100" class="blur-slider" />
+                <el-slider
+                  v-model="actorTagOpacity"
+                  :min="1"
+                  :max="100"
+                  class="blur-slider"
+                  @change="onSliderCommit"
+                />
               </div>
               <div class="setting-row">
                 <div class="setting-label">
                   <div>类型标签透明度</div>
                   <div class="hint">作品类型标签（含卡片封面上的标签）底色的不透明度（1-100%）。</div>
                 </div>
-                <el-slider v-model="genreTagOpacity" :min="1" :max="100" class="blur-slider" />
+                <el-slider
+                  v-model="genreTagOpacity"
+                  :min="1"
+                  :max="100"
+                  class="blur-slider"
+                  @change="onSliderCommit"
+                />
               </div>
               <div class="setting-row">
                 <div class="setting-label">
                   <div>文件列表透明度</div>
                   <div class="hint">作品详情页文件列表底色的不透明度。</div>
                 </div>
-                <el-slider v-model="filelistOpacity" :min="0" :max="100" class="blur-slider" />
+                <el-slider
+                  v-model="filelistOpacity"
+                  :min="0"
+                  :max="100"
+                  class="blur-slider"
+                  @change="onSliderCommit"
+                />
               </div>
               <div class="setting-row">
                 <div class="setting-label">
                   <div>控件透明度</div>
                   <div class="hint">输入框、按钮、标签底色等控件的不透明度，0 全透、100 完全不透明。</div>
                 </div>
-                <el-slider v-model="controlOpacity" :min="0" :max="100" class="blur-slider" />
+                <el-slider
+                  v-model="controlOpacity"
+                  :min="0"
+                  :max="100"
+                  class="blur-slider"
+                  @change="onSliderCommit"
+                />
               </div>
               <div class="setting-row">
                 <div class="setting-label">
@@ -488,6 +535,7 @@
                     :max="1"
                     :step="0.05"
                     class="blur-slider"
+                    @change="onSliderCommit"
                   />
                   <span class="anim-value">{{ animationDuration.toFixed(2) }}s</span>
                 </div>
@@ -583,21 +631,6 @@
         </section>
       </div>
     </div>
-
-    <!-- 自动保存倒计时：点击 × 取消本次修改并还原到上次保存的状态 -->
-    <Transition name="save-toast">
-      <div
-        v-if="autoSavePending"
-        class="save-toast"
-        :style="{ bottom: player.current ? '112px' : '24px' }"
-        role="status"
-      >
-        <span>设置将在 {{ autoSaveSeconds }} 秒后保存生效</span>
-        <button type="button" class="save-toast-close" title="取消本次修改" @click="cancelAutoSave">
-          ×
-        </button>
-      </div>
-    </Transition>
   </div>
 </template>
 
@@ -606,7 +639,6 @@ import { ref, reactive, computed, watch, nextTick, onMounted, onUnmounted } from
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useSettingsStore } from '../stores/settings'
 import { useLibraryStore } from '../stores/library'
-import { usePlayerStore } from '../stores/player'
 import { useAppearance } from '../composables/useAppearance'
 import { useIsMobile } from '../composables/useIsMobile'
 import {
@@ -628,7 +660,6 @@ import type { ScanJob, CoverJob, RecommendationJob, CardSize, WallpaperKind, App
 
 const store = useSettingsStore()
 const library = useLibraryStore()
-const player = usePlayerStore()
 
 /** 设置分区：顺序即导航与内容的排列顺序；移动端按此顺序横向切换 */
 const SETTINGS_SECTIONS = [
@@ -692,19 +723,17 @@ const hasDefaultCover = ref(false)
 const coverFileInput = ref<HTMLInputElement | null>(null)
 
 const saving = ref(false)
-const autoSavePending = ref(false)
-const autoSaveSeconds = ref(5)
-let autoSaveFallbackTimer: number | undefined
-let autoSaveCountdown: number | undefined
 let wallpaperSaveTimer: number | undefined
-/** 是否有「非壁纸」设置未保存（壁纸相关改动立即生效，不弹提示） */
+/** 改动后焦点已不在设置区内（色板等不抢焦点的控件）时的补存定时器 */
+let focusEscapeTimer: number | undefined
+/** 是否有「非壁纸」设置未保存（壁纸相关改动立即生效，不等保存） */
 const dirtyNonWallpaper = ref(false)
-/** 初始化 / 取消修改回填表单时，避免被 watch 当成用户修改 */
+/** 表单改动序号：保存期间又发生改动时序号会变，保存结束后据此补存一次 */
+let changeSeq = 0
+/** 上一次保存成功的时间戳：壁纸静默保存据此避免重复请求 */
+let lastSaveAt = 0
+/** 初始化 / 回填表单时，避免被 watch 当成用户修改 */
 let suppressAutoSave = true
-/** 鼠标离开控件后立即弹提示；纯键盘操作靠这个延时兜底。 */
-const AUTO_SAVE_FALLBACK_MS = 1500
-/** 提示出现后倒计时 5 秒保存。 */
-const AUTO_SAVE_COUNTDOWN = 5
 const scanning = ref(false)
 const scanJob = ref<ScanJob | null>(null)
 const coverRunning = ref(false)
@@ -883,76 +912,86 @@ const formState = computed(() => [
 ])
 
 function clearAutoSaveTimers() {
-  if (autoSaveFallbackTimer !== undefined) {
-    clearTimeout(autoSaveFallbackTimer)
-    autoSaveFallbackTimer = undefined
-  }
-  if (autoSaveCountdown !== undefined) {
-    clearInterval(autoSaveCountdown)
-    autoSaveCountdown = undefined
-  }
   if (wallpaperSaveTimer !== undefined) {
     clearTimeout(wallpaperSaveTimer)
     wallpaperSaveTimer = undefined
   }
+  if (focusEscapeTimer !== undefined) {
+    clearTimeout(focusEscapeTimer)
+    focusEscapeTimer = undefined
+  }
 }
 
-/** 弹出「将在 5 秒后保存」提示并开始倒计时；重复调用会重置倒计时。 */
-function startAutoSaveCountdown() {
-  if (autoSaveFallbackTimer !== undefined) {
-    clearTimeout(autoSaveFallbackTimer)
-    autoSaveFallbackTimer = undefined
-  }
-  if (autoSaveCountdown !== undefined) clearInterval(autoSaveCountdown)
-  autoSavePending.value = true
-  autoSaveSeconds.value = AUTO_SAVE_COUNTDOWN
-  autoSaveCountdown = window.setInterval(() => {
-    autoSaveSeconds.value -= 1
-    if (autoSaveSeconds.value <= 0) {
-      clearAutoSaveTimers()
-      void save(false)
-    }
-  }, 1000)
+/** 有未保存修改时立即静默保存（失焦 / 鼠标离开控件即生效，成功提示 1 秒）。 */
+function flushAutoSave() {
+  if (suppressAutoSave || !dirtyNonWallpaper.value || saving.value) return
+  void save(false, true)
 }
 
 /**
- * 鼠标离开控件（.setting-row）后立即弹提示。
- * mouseleave 不冒泡，但捕获阶段能收到；目标可能是行内子元素，
- * 这里只处理「离开整行」的情况。
+ * 滑杆松开左键（el-slider 的 change）即生效，不必再点别处等失焦。
+ * 顺带取消壁纸模糊排队中的 600ms 静默保存，避免重复请求。
+ */
+function onSliderCommit() {
+  if (suppressAutoSave || saving.value) return
+  clearAutoSaveTimers()
+  void save(false, true)
+}
+
+/**
+ * 控件失去焦点即生效。
+ * 焦点在同一控件组（.setting-row / .field）内部或 Element Plus 弹层里移动不算离开，
+ * 例如颜色值输入框 ↔ 取色器、多个源路径输入框之间切换。
+ */
+function onSettingsFocusOut(e: FocusEvent) {
+  if (suppressAutoSave || !dirtyNonWallpaper.value) return
+  const group = (e.target as HTMLElement | null)?.closest?.('.setting-row, .field')
+  const next = e.relatedTarget as HTMLElement | null
+  if (next && (group?.contains(next) || next.closest?.('.el-popper'))) return
+  // 等焦点落定再存：避免点「保存设置」时先自动存一次、紧接着手动再存一次
+  window.setTimeout(flushAutoSave, 0)
+}
+
+/**
+ * 鼠标离开控件行同样立即保存。
+ * 覆盖滑杆拖完 / 开关点完这类焦点仍留在控件上的场景；
+ * mouseleave 不冒泡，但捕获阶段能收到，这里只处理「离开整行」。
  */
 function onSettingsMouseLeave(e: MouseEvent) {
-  if (!dirtyNonWallpaper.value || autoSavePending.value) return
+  if (!dirtyNonWallpaper.value) return
   const row = (e.target as HTMLElement | null)?.closest?.('.setting-row')
   if (!row) return
   const next = e.relatedTarget as Node | null
   if (next && row.contains(next)) return
-  startAutoSaveCountdown()
+  flushAutoSave()
 }
 
 watch(formState, () => {
   if (suppressAutoSave) return
+  changeSeq += 1
   dirtyNonWallpaper.value = true
-  // 提示已出现时继续修改 → 重置 5 秒倒计时
-  if (autoSavePending.value) {
-    startAutoSaveCountdown()
-    return
-  }
-  // 纯键盘操作等没有鼠标离开事件的场景：停止修改 1.5 秒后兜底弹出
-  if (autoSaveFallbackTimer !== undefined) clearTimeout(autoSaveFallbackTimer)
-  autoSaveFallbackTimer = window.setTimeout(() => {
-    autoSaveFallbackTimer = undefined
-    startAutoSaveCountdown()
-  }, AUTO_SAVE_FALLBACK_MS)
+  // 色板 / 按钮式选项这类不抢焦点的控件不会触发失焦事件：
+  // 改动后焦点不在设置区内，说明这次点击已经结束，直接保存。
+  if (focusEscapeTimer !== undefined) clearTimeout(focusEscapeTimer)
+  focusEscapeTimer = window.setTimeout(() => {
+    focusEscapeTimer = undefined
+    if (dirtyNonWallpaper.value && !saving.value) {
+      const active = document.activeElement as HTMLElement | null
+      if (!active || !active.closest?.('.settings')) flushAutoSave()
+    }
+  }, 200)
 })
 
-/** 壁纸相关设置：立即预览；没有其他未保存修改时静默保存（不弹提示）。 */
+/** 壁纸相关设置：立即预览；没有其他未保存修改时静默保存。 */
 function scheduleSilentWallpaperSave() {
-  if (dirtyNonWallpaper.value || autoSavePending.value) return
+  if (dirtyNonWallpaper.value) return
   if (wallpaperSaveTimer !== undefined) clearTimeout(wallpaperSaveTimer)
   wallpaperSaveTimer = window.setTimeout(() => {
     wallpaperSaveTimer = undefined
-    if (dirtyNonWallpaper.value || autoSavePending.value) return
-    void save(false)
+    if (dirtyNonWallpaper.value || saving.value) return
+    // 刚保存过（如滑杆松开已存过一次）就不再重复请求
+    if (Date.now() - lastSaveAt < 700) return
+    void save(false, true)
   }, 600)
 }
 
@@ -965,20 +1004,6 @@ watch(
     scheduleSilentWallpaperSave()
   }
 )
-
-/** 取消本次未保存的修改，回填上一次保存成功的设置。 */
-async function cancelAutoSave() {
-  clearAutoSaveTimers()
-  autoSavePending.value = false
-  dirtyNonWallpaper.value = false
-  suppressAutoSave = true
-  applySettingsToForm(store.settings)
-  clearWallpaperBlurPreview()
-  clearWallpaperEnabledPreview()
-  await nextTick()
-  suppressAutoSave = false
-  ElMessage.info('已取消本次修改')
-}
 
 function toggleWallpaper(kind: WallpaperKind) {
   wallpaperEnabled[kind] = !wallpaperEnabled[kind]
@@ -1007,20 +1032,24 @@ onUnmounted(() => {
   disconnectEvents()
 })
 
-async function save(showMessage = true) {
+async function save(showMessage = true, appliedTip = false) {
   clearAutoSaveTimers()
-  autoSavePending.value = false
   saving.value = true
+  const seq = changeSeq
   try {
     await store.save(currentPayload())
-    dirtyNonWallpaper.value = false
+    lastSaveAt = Date.now()
+    // 保存期间又改过 → 仍算未保存，等这次请求结束后自动补存
+    dirtyNonWallpaper.value = changeSeq !== seq
     clearWallpaperBlurPreview()
     applyAppearance() // 立即生效，无需刷新页面
     if (showMessage) ElMessage.success('已保存')
+    else if (appliedTip) ElMessage({ message: '设置已生效', type: 'success', duration: 1000 })
   } catch (e) {
     ElMessage.error('保存失败: ' + (e as Error).message)
   } finally {
     saving.value = false
+    if (changeSeq !== seq) flushAutoSave()
   }
 }
 
@@ -1322,11 +1351,6 @@ function resetThemeColors() {
 .save-chip:hover {
   color: var(--text);
   border-color: var(--accent);
-}
-.save-chip.pending {
-  color: var(--accent);
-  border-color: var(--accent);
-  background: var(--accent-soft);
 }
 .save-chip:disabled {
   opacity: 0.6;
@@ -1747,55 +1771,6 @@ function resetThemeColors() {
   padding-top: 6px;
 }
 
-/* ---- 自动保存倒计时提示 ---- */
-.save-toast {
-  position: fixed;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 320;
-  max-width: calc(100vw - 24px);
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px 10px 16px;
-  background: var(--panel);
-  border: 1px solid var(--accent);
-  border-radius: 999px;
-  color: var(--text);
-  font-size: 14px;
-  white-space: nowrap;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-}
-.save-toast-close {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  border: none;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: 16px;
-  line-height: 1;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-.save-toast-close:hover {
-  background: var(--accent);
-  color: var(--accent-fg);
-}
-.save-toast-enter-active,
-.save-toast-leave-active {
-  transition: opacity calc(var(--anim-duration) * 1.2) ease,
-    transform calc(var(--anim-duration) * 1.2) ease;
-}
-.save-toast-enter-from,
-.save-toast-leave-to {
-  opacity: 0;
-  transform: translate(-50%, 12px);
-}
-
 /* ---- 平板 / 窄屏：左导航改为顶部横滑分区签，内容回落单列 ---- */
 @media (max-width: 1024px) {
   .settings-shell {
@@ -1892,17 +1867,6 @@ function resetThemeColors() {
   }
   .job-block .worker-line {
     flex-wrap: wrap;
-  }
-  /* 底部有可拖动浮球，保存提示改到顶部签条下方 */
-  .save-toast {
-    top: 108px;
-    bottom: auto !important;
-    font-size: 13px;
-    padding: 8px 10px 8px 14px;
-  }
-  .save-toast-enter-from,
-  .save-toast-leave-to {
-    transform: translate(-50%, -12px);
   }
 }
 
