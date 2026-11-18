@@ -8,8 +8,11 @@
     <div class="cover">
       <img v-if="work.cover_url" :src="authedUrl(work.cover_url)" :alt="work.title" loading="lazy" />
       <div v-else class="cover-placeholder">{{ work.rj_code }}</div>
-      <!-- 封面左上角：星标收藏 -->
-      <FavoriteStar :rj="work.rj_code" />
+      <!-- 封面左上角：RJ 号 + 收藏星胶囊（点星切换收藏，点 RJ 号仍打开作品） -->
+      <div class="card-badge" :title="`RJ 号：${work.rj_code}`">
+        <span class="badge-rj">{{ work.rj_code }}</span>
+        <FavoriteStar :rj="work.rj_code" inline />
+      </div>
       <!-- 类型标签叠加在封面上 -->
       <div v-if="work.tags.length" class="cover-tags">
         <span
@@ -232,6 +235,38 @@ function onSeriesClick(e: MouseEvent) {
   justify-content: center;
   color: var(--muted);
   font-size: 14px;
+}
+/*
+ * RJ 号 + 收藏星胶囊：压在封面左上角。
+ * 底色 = 主题色 + 标签透明度（与封面类型标签同一套透明规格，文字统一白色）；
+ * 卡片上的标签本来就不参与标签级模糊，胶囊保持一致，不再引入合成层。
+ */
+.card-badge {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: calc(100% - 12px);
+  padding: 1px 4px 1px 8px;
+  border: none;
+  border-radius: 999px;
+  background: var(--accent-tag-bg);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+  user-select: none;
+}
+.badge-rj {
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.2px;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /*
  * 销量火焰：贴在卡片右上角边框上，仅图片模式显示。

@@ -2,7 +2,7 @@
   <button
     type="button"
     class="fav-star"
-    :class="{ active: faved }"
+    :class="{ active: faved, inline }"
     :title="faved ? '取消收藏' : '收藏'"
     @click.stop="toggle"
   >
@@ -17,7 +17,14 @@ import { computed } from 'vue'
 import { useFavoritesStore } from '../stores/favorites'
 import { useFavorite } from '../composables/useFavorite'
 
-const props = defineProps<{ rj: string }>()
+const props = withDefaults(
+  defineProps<{
+    rj: string
+    /** 内联变体：不绝对定位、不投影，供作品卡片的「RJ 号 + 星」胶囊使用 */
+    inline?: boolean
+  }>(),
+  { inline: false }
+)
 const favorites = useFavoritesStore()
 const { fav } = useFavorite()
 
@@ -68,5 +75,25 @@ function toggle() {
 }
 .fav-star:hover {
   transform: scale(1.1);
+}
+/* 内联变体：占位交给外层胶囊，星只保留按钮热区；胶囊是主题色底，星为黑色 */
+.fav-star.inline {
+  position: static;
+  top: auto;
+  left: auto;
+  width: 20px;
+  height: 20px;
+  margin: -2px 0;
+  color: rgba(0, 0, 0, 0.55);
+  filter: none;
+}
+.fav-star.inline svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2;
+}
+/* 已收藏：实心且用主题色；未收藏是 55% 黑描边，靠「空心 / 实心 + 颜色」双重区分 */
+.fav-star.inline.active {
+  color: var(--accent);
 }
 </style>

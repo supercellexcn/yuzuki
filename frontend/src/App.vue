@@ -354,6 +354,8 @@ function scrollToTop() {
   /* 以下均由 useAppearance 按主题色算好（未设主题色时用这里的默认值） */
   --accent-fg: #0b0e12;
   --accent-soft: rgba(110, 168, 254, 0.2);
+  /* 作品卡片「RJ 号」胶囊底色：主题色 + 标签透明度（规格与封面类型标签一致） */
+  --accent-tag-bg: rgba(110, 168, 254, 0.62);
   --topbar-hover: rgba(232, 235, 240, 0.18);
   --topbar-line: rgba(232, 235, 240, 0.35);
   --topbar-chip: rgba(232, 235, 240, 0.22);

@@ -302,6 +302,9 @@ export function useAppearance() {
     // 强调色的淡色叠加（选中态 / 正在播放等底色）也基于处理后的强调色，
     // 否则深色主题色做出来的选中底色在深色面板上几乎看不见。
     setVar('--accent-soft', accentRgb ? rgba(accent, 0.2) : '')
+    // 作品卡片「RJ 号」胶囊：底色用主题色，透明度沿用「标签透明度」——
+    // 与封面上的类型标签用同一套透明规格，改一处两边一起变。
+    setVar('--accent-tag-bg', accentRgb ? rgba(accent, tagPct(s.genre_tag_opacity)) : '')
     // 顶栏上的半透明叠加（hover / 选中 / 头像底 / 描边）
     setVar('--topbar-hover', navFg ? rgba(navFg, 0.18) : '')
     setVar('--topbar-line', navFg ? rgba(navFg, 0.35) : '')
