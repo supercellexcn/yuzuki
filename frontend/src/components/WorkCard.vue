@@ -371,6 +371,8 @@ function onSeriesClick(e: MouseEvent) {
   font-size: 15px;
   font-weight: 600;
   line-height: 1.35;
+  /* 正文色按卡片实际底色取反（见 useAppearance 的 --card-fg），深色底时与 --text 一致 */
+  color: var(--card-fg);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -382,11 +384,11 @@ function onSeriesClick(e: MouseEvent) {
   font-size: 13px;
 }
 .label {
-  color: var(--muted);
+  color: var(--card-muted);
   flex-shrink: 0;
 }
 .value {
-  color: var(--text);
+  color: var(--card-fg);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -401,7 +403,7 @@ function onSeriesClick(e: MouseEvent) {
 .history-compact {
   font-size: 13px;
   line-height: 1.3;
-  color: var(--muted);
+  color: var(--card-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

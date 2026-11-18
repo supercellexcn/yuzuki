@@ -49,6 +49,8 @@ const DEFAULT_TAG_BLUR = 30
 const DEFAULT_FILELIST_OPACITY = 62
 const DEFAULT_CONTROL_OPACITY = 70
 const CARD_META_ALPHA = 0.26
+/** 没有壁纸时，卡片实际透出的底色（与 :root 的 --bg 一致）。 */
+const BG_BASE: RGB = [18, 20, 23]
 
 // ---- 模块级共享状态（多个组件调用 useAppearance 时共用同一份）----
 const hasWallpaperDesktop = ref(false)
@@ -153,6 +155,20 @@ function readableAccent(hex: string): RGB | null {
   return [255, 255, 255]
 }
 
+/**
+ * 次要文字（字段名 / 辅助说明）在给定底色上的颜色。
+ *
+ * 以 62% 前景色为起点（深色底上就停在这里，与 --panel-muted 一致），
+ * 若小字号达不到 AA 4.5:1 就逐步向正文色靠拢 —— 中间调的底色（浅壁纸 + 半透明面板）
+ * 上，固定 62% 的灰字正好落在「看得出是灰的，但几乎读不清」那一档。
+ */
+function mutedOn(bg: RGB, fgHex: string): string {
+  const fg = hexToRgb(fgHex) || FG_DARK
+  let k = 0.62
+  while (k < 1 && contrastRatio(mixRgb(bg, fg, k), bg) < MIN_FG_CONTRAST) k = Math.min(1, k + 0.04)
+  return `rgba(${fg[0]}, ${fg[1]}, ${fg[2]}, ${k.toFixed(2)})`
+}
+
 /** RGB → #rrggbb。 */
 function toHex(c: RGB): string {
   return '#' + c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')
@@ -180,6 +196,42 @@ function setVar(name: string, value: string): void {
 // 上一次算出的壁纸尺寸（像素）与见过的最大高度。见 syncWallpaperSize 的说明。
 let lastWallpaperW = 0
 let maxWallpaperH = 0
+
+/** 壁纸均色缓存：key = 壁纸 URL（含破缓存版号），同一张只采样一次。 */
+const wallpaperAvgCache = new Map<string, RGB>()
+/** 正在采样的 URL，避免并发 apply 时重复发起请求。 */
+const wallpaperAvgPending = new Set<string>()
+
+/**
+ * 采样壁纸的均色：把图缩到 1×1 canvas 上取那一个像素（等于全图平均）。
+ *
+ * 卡片正文要按「实际透出的底色」取反色，而底色是壁纸 ∘ 半透明面板 ∘ 主题色淡叠，
+ * 只看面板色会漏掉浅色壁纸把面板整体抬亮的情况（那正是白字糊掉的原因）。
+ * 壁纸是同源 URL，canvas 不会被跨域污染；采样完成后再触发一次 apply。
+ */
+function sampleWallpaperAvg(url: string, onDone: () => void): void {
+  if (wallpaperAvgCache.has(url) || wallpaperAvgPending.has(url)) return
+  wallpaperAvgPending.add(url)
+  const img = new Image()
+  img.onload = () => {
+    wallpaperAvgPending.delete(url)
+    const canvas = document.createElement('canvas')
+    canvas.width = 1
+    canvas.height = 1
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    try {
+      ctx.drawImage(img, 0, 0, 1, 1)
+      const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data
+      wallpaperAvgCache.set(url, [r, g, b])
+      onDone()
+    } catch {
+      // 取不到像素（极少见）就保持兜底深底，行为与没有壁纸时一致
+    }
+  }
+  img.onerror = () => wallpaperAvgPending.delete(url)
+  img.src = url
+}
 
 /**
  * 用像素给壁纸层定尺寸，而不是用 vh / inset 推导。
@@ -323,6 +375,18 @@ export function useAppearance() {
     setVar('--panel-muted', rgba(panelFg, 0.62))
     // 作品卡片下半部分也由主题色决定
     setVar('--card-meta-bg', navRgb ? rgba(nav, CARD_META_ALPHA) : '')
+
+    // ---- 作品卡片正文取反 ----
+    // 卡片表面色 = 壁纸均色 ∘ 半透明面板 ∘ 主题色淡叠（与 --card-meta-bg 同规格）；
+    // 拿它和黑 / 白比对比度，谁高分用谁。壁纸均色未采样完时先用兜底深底
+    // （与今天完全一致），采样完会再走一次 apply 自动纠正。
+    const wallBackdrop = wallUrl ? wallpaperAvgCache.get(wallUrl) : BG_BASE
+    if (wallUrl && !wallBackdrop) sampleWallpaperAvg(wallUrl, apply)
+    const cardSurface = mixRgb(wallBackdrop || BG_BASE, panelMix, panelAlpha)
+    const cardMetaSurface = navRgb ? mixRgb(cardSurface, navRgb, CARD_META_ALPHA) : cardSurface
+    const cardFg = foregroundOn(cardMetaSurface)
+    setVar('--card-fg', cardFg)
+    setVar('--card-muted', mutedOn(cardMetaSurface, cardFg))
 
     // Element Plus 控件的 hover / focus 框线也跟着强调色走（同样用处理后的可读色）
     setVar('--el-color-primary', accent)

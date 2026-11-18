@@ -351,6 +351,9 @@ function scrollToTop() {
   --tag-genre-bg: rgba(242, 166, 90, 0.62);
   --tag-genre-fg: #ffffff;
   --card-meta-bg: transparent;
+  /* 作品卡片正文色：由 useAppearance 按「壁纸 ∘ 面板 ∘ 主题色淡叠」的实际表面色取黑/白 */
+  --card-fg: #e8ebf0;
+  --card-muted: #9aa3b0;
   /* 以下均由 useAppearance 按主题色算好（未设主题色时用这里的默认值） */
   --accent-fg: #0b0e12;
   --accent-soft: rgba(110, 168, 254, 0.2);
