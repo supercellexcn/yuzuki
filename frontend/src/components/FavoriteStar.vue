@@ -2,7 +2,7 @@
   <button
     type="button"
     class="fav-star"
-    :class="{ active: faved }"
+    :class="{ active: faved, inline }"
     :title="faved ? '取消收藏' : '收藏'"
     @click.stop="toggle"
   >
@@ -17,7 +17,14 @@ import { computed } from 'vue'
 import { useFavoritesStore } from '../stores/favorites'
 import { useFavorite } from '../composables/useFavorite'
 
-const props = defineProps<{ rj: string }>()
+const props = withDefaults(
+  defineProps<{
+    rj: string
+    /** 内联变体：不绝对定位、不投影，供作品卡片的「RJ 号 + 星」胶囊使用 */
+    inline?: boolean
+  }>(),
+  { inline: false }
+)
 const favorites = useFavoritesStore()
 const { fav } = useFavorite()
 
@@ -68,5 +75,25 @@ function toggle() {
 }
 .fav-star:hover {
   transform: scale(1.1);
+}
+/* 内联变体：占位交给外层胶囊，星只保留按钮热区 */
+.fav-star.inline {
+  position: static;
+  top: auto;
+  left: auto;
+  width: 20px;
+  height: 20px;
+  margin: -2px 0;
+  color: #c3cbd7;
+  filter: none;
+}
+.fav-star.inline svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2;
+}
+/* 胶囊里的已收藏态用金色，与 RJ 号的浅色文字区分 */
+.fav-star.inline.active {
+  color: #f0b429;
 }
 </style>
