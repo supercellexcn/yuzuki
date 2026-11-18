@@ -416,7 +416,13 @@
                   <div>壁纸模糊</div>
                   <div class="hint">壁纸本身的模糊程度，越大越柔和。拖动后立即生效。</div>
                 </div>
-                <el-slider v-model="wallpaperBlur" :min="0" :max="100" class="blur-slider" />
+                <el-slider
+                  v-model="wallpaperBlur"
+                  :min="0"
+                  :max="100"
+                  class="blur-slider"
+                  @change="onSliderCommit"
+                />
               </div>
               <div class="setting-row">
                 <div class="setting-label">
@@ -426,7 +432,13 @@
                     表示关闭；无壁纸时面板后方的内容同样会被模糊。
                   </div>
                 </div>
-                <el-slider v-model="panelBlur" :min="0" :max="100" class="blur-slider" />
+                <el-slider
+                  v-model="panelBlur"
+                  :min="0"
+                  :max="100"
+                  class="blur-slider"
+                  @change="onSliderCommit"
+                />
               </div>
               <div class="setting-row">
                 <div class="setting-label">
@@ -435,42 +447,78 @@
                     设置卡片 / 顶部栏 / 详情页信息区 / 播放器面板底色的不透明度，0 全透、100 完全不透明。
                   </div>
                 </div>
-                <el-slider v-model="panelOpacity" :min="0" :max="100" class="blur-slider" />
+                <el-slider
+                  v-model="panelOpacity"
+                  :min="0"
+                  :max="100"
+                  class="blur-slider"
+                  @change="onSliderCommit"
+                />
               </div>
               <div class="setting-row">
                 <div class="setting-label">
                   <div>标签模糊</div>
                   <div class="hint">声优 / 类型标签的亚克力毛玻璃强度，与面板分开调节。</div>
                 </div>
-                <el-slider v-model="tagBlur" :min="0" :max="100" class="blur-slider" />
+                <el-slider
+                  v-model="tagBlur"
+                  :min="0"
+                  :max="100"
+                  class="blur-slider"
+                  @change="onSliderCommit"
+                />
               </div>
               <div class="setting-row">
                 <div class="setting-label">
                   <div>声优标签透明度</div>
                   <div class="hint">声优标签底色的不透明度，越高越不透明（1-100%）。</div>
                 </div>
-                <el-slider v-model="actorTagOpacity" :min="1" :max="100" class="blur-slider" />
+                <el-slider
+                  v-model="actorTagOpacity"
+                  :min="1"
+                  :max="100"
+                  class="blur-slider"
+                  @change="onSliderCommit"
+                />
               </div>
               <div class="setting-row">
                 <div class="setting-label">
                   <div>类型标签透明度</div>
                   <div class="hint">作品类型标签（含卡片封面上的标签）底色的不透明度（1-100%）。</div>
                 </div>
-                <el-slider v-model="genreTagOpacity" :min="1" :max="100" class="blur-slider" />
+                <el-slider
+                  v-model="genreTagOpacity"
+                  :min="1"
+                  :max="100"
+                  class="blur-slider"
+                  @change="onSliderCommit"
+                />
               </div>
               <div class="setting-row">
                 <div class="setting-label">
                   <div>文件列表透明度</div>
                   <div class="hint">作品详情页文件列表底色的不透明度。</div>
                 </div>
-                <el-slider v-model="filelistOpacity" :min="0" :max="100" class="blur-slider" />
+                <el-slider
+                  v-model="filelistOpacity"
+                  :min="0"
+                  :max="100"
+                  class="blur-slider"
+                  @change="onSliderCommit"
+                />
               </div>
               <div class="setting-row">
                 <div class="setting-label">
                   <div>控件透明度</div>
                   <div class="hint">输入框、按钮、标签底色等控件的不透明度，0 全透、100 完全不透明。</div>
                 </div>
-                <el-slider v-model="controlOpacity" :min="0" :max="100" class="blur-slider" />
+                <el-slider
+                  v-model="controlOpacity"
+                  :min="0"
+                  :max="100"
+                  class="blur-slider"
+                  @change="onSliderCommit"
+                />
               </div>
               <div class="setting-row">
                 <div class="setting-label">
@@ -487,6 +535,7 @@
                     :max="1"
                     :step="0.05"
                     class="blur-slider"
+                    @change="onSliderCommit"
                   />
                   <span class="anim-value">{{ animationDuration.toFixed(2) }}s</span>
                 </div>
@@ -681,6 +730,8 @@ let focusEscapeTimer: number | undefined
 const dirtyNonWallpaper = ref(false)
 /** 表单改动序号：保存期间又发生改动时序号会变，保存结束后据此补存一次 */
 let changeSeq = 0
+/** 上一次保存成功的时间戳：壁纸静默保存据此避免重复请求 */
+let lastSaveAt = 0
 /** 初始化 / 回填表单时，避免被 watch 当成用户修改 */
 let suppressAutoSave = true
 const scanning = ref(false)
@@ -871,10 +922,20 @@ function clearAutoSaveTimers() {
   }
 }
 
-/** 有未保存修改时立即静默保存（失焦 / 鼠标离开控件即生效，不弹提示）。 */
+/** 有未保存修改时立即静默保存（失焦 / 鼠标离开控件即生效，成功提示 1 秒）。 */
 function flushAutoSave() {
   if (suppressAutoSave || !dirtyNonWallpaper.value || saving.value) return
-  void save(false)
+  void save(false, true)
+}
+
+/**
+ * 滑杆松开左键（el-slider 的 change）即生效，不必再点别处等失焦。
+ * 顺带取消壁纸模糊排队中的 600ms 静默保存，避免重复请求。
+ */
+function onSliderCommit() {
+  if (suppressAutoSave || saving.value) return
+  clearAutoSaveTimers()
+  void save(false, true)
 }
 
 /**
@@ -927,8 +988,10 @@ function scheduleSilentWallpaperSave() {
   if (wallpaperSaveTimer !== undefined) clearTimeout(wallpaperSaveTimer)
   wallpaperSaveTimer = window.setTimeout(() => {
     wallpaperSaveTimer = undefined
-    if (dirtyNonWallpaper.value) return
-    void save(false)
+    if (dirtyNonWallpaper.value || saving.value) return
+    // 刚保存过（如滑杆松开已存过一次）就不再重复请求
+    if (Date.now() - lastSaveAt < 700) return
+    void save(false, true)
   }, 600)
 }
 
@@ -969,17 +1032,19 @@ onUnmounted(() => {
   disconnectEvents()
 })
 
-async function save(showMessage = true) {
+async function save(showMessage = true, appliedTip = false) {
   clearAutoSaveTimers()
   saving.value = true
   const seq = changeSeq
   try {
     await store.save(currentPayload())
+    lastSaveAt = Date.now()
     // 保存期间又改过 → 仍算未保存，等这次请求结束后自动补存
     dirtyNonWallpaper.value = changeSeq !== seq
     clearWallpaperBlurPreview()
     applyAppearance() // 立即生效，无需刷新页面
     if (showMessage) ElMessage.success('已保存')
+    else if (appliedTip) ElMessage({ message: '设置已生效', type: 'success', duration: 1000 })
   } catch (e) {
     ElMessage.error('保存失败: ' + (e as Error).message)
   } finally {
