@@ -92,8 +92,8 @@ function toggle() {
   height: 14px;
   stroke-width: 2;
 }
-/* 已收藏：纯黑实心；未收藏是 55% 黑描边，靠「空心 / 实心」区分 */
+/* 已收藏：实心且用主题色；未收藏是 55% 黑描边，靠「空心 / 实心 + 颜色」双重区分 */
 .fav-star.inline.active {
-  color: #000000;
+  color: var(--accent);
 }
 </style>
