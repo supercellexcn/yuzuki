@@ -88,6 +88,13 @@ watch(isMobile, (m) => {
   border-radius: 8px 8px 0 0;
   transition: color var(--anim-duration), background var(--anim-duration);
 }
+/* Element Plus 默认把首个 Tab 的左内边距、末个 Tab 的右内边距清 0，
+   选中胶囊因此在「作品管理」「标签管理」上左右不对称、文字偏出中心；
+   这里把首尾两个 Tab 的内边距补回，与其他 Tab 一致 */
+.tabs :deep(.el-tabs__header .el-tabs__item:nth-child(2)),
+.tabs :deep(.el-tabs__header .el-tabs__item:last-child) {
+  padding: 0 22px;
+}
 .tabs :deep(.el-tabs__item:hover) {
   color: var(--text);
   background: rgba(34, 38, 45, 0.65);
