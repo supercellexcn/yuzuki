@@ -240,7 +240,7 @@ function onSeriesClick(e: MouseEvent) {
 }
 /*
  * RJ 号 + 收藏星胶囊：压在封面左上角。
- * 底色 = 主题色 + 标签透明度（与封面类型标签同一套透明规格，文字统一白色）；
+ * 底色 = 纯黑，RJ 号与星标统一白色（黑底白字与封面颜色无关，任何封面上都清晰）；
  * 卡片上的标签本来就不参与标签级模糊，胶囊保持一致，不再引入合成层。
  */
 .card-badge {
@@ -255,7 +255,7 @@ function onSeriesClick(e: MouseEvent) {
   padding: 1px 4px 1px 8px;
   border: none;
   border-radius: 999px;
-  background: var(--accent-tag-bg);
+  background: #000000;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
   user-select: none;
 }

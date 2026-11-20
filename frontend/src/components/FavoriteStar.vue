@@ -76,7 +76,7 @@ function toggle() {
 .fav-star:hover {
   transform: scale(1.1);
 }
-/* 内联变体：占位交给外层胶囊，星只保留按钮热区；胶囊是主题色底，星为黑色 */
+/* 内联变体：占位交给外层胶囊，星只保留按钮热区；胶囊是黑底，星为白色 */
 .fav-star.inline {
   position: static;
   top: auto;
@@ -84,7 +84,7 @@ function toggle() {
   width: 20px;
   height: 20px;
   margin: -2px 0;
-  color: rgba(0, 0, 0, 0.55);
+  color: #ffffff;
   filter: none;
 }
 .fav-star.inline svg {
@@ -92,8 +92,8 @@ function toggle() {
   height: 14px;
   stroke-width: 2;
 }
-/* 已收藏：实心且用主题色；未收藏是 55% 黑描边，靠「空心 / 实心 + 颜色」双重区分 */
+/* 已收藏：实心白星；未收藏是白色空心描边，靠「空心 / 实心」区分 */
 .fav-star.inline.active {
-  color: var(--accent);
+  color: #ffffff;
 }
 </style>
