@@ -15,7 +15,7 @@
           <div class="info">
             <h1 class="title">{{ work.title || work.rj_code }}</h1>
 
-            <!-- 数值类字段：四列，字段名在上、值在下 -->
+            <!-- 数值类字段：字段名在上、值在下 -->
             <div class="meta-grid">
               <div class="meta-cell" v-if="work.release_date">
                 <span class="label">发售日</span>
@@ -29,16 +29,16 @@
               <div class="meta-cell" v-if="work.rating != null">
                 <span class="label">评分</span>
                 <span class="value">
-                  <template v-if="work.rating > 0">
-                    <span class="rating">
-                      <span class="rating-star">★</span>{{ formatRating(work.rating) }}
-                    </span>
-                    <span v-if="work.rating_count != null" class="rating-note">{{
-                      formatRatingNote(work.rating_count)
-                    }}</span>
-                  </template>
+                  <span v-if="work.rating > 0" class="rating">
+                    <span class="rating-star">★</span>{{ formatRating(work.rating) }}
+                  </span>
                   <span v-else class="rating-note">暂无评分</span>
                 </span>
+              </div>
+              <!-- 评论数量：评论数单独成项，null 时整项不显示 -->
+              <div class="meta-cell" v-if="work.rating_count != null">
+                <span class="label">评论数量</span>
+                <span class="value">{{ formatRatingNote(work.rating_count) }}</span>
               </div>
               <!-- 价格：null 表示没抓到（不显示）；0 表示确实免费 -->
               <div class="meta-cell" v-if="work.price != null">
@@ -51,13 +51,15 @@
             <div class="meta-list">
               <div class="meta-line clickable" v-if="work.circle" @click="goCircle(work.circle)">
                 <span class="label">社团</span>
-                <span class="value">{{ work.circle }}</span>
-                <el-tag
-                  size="small"
-                  class="fav-tag"
-                  @click.stop="fav('circle', work.circle)"
-                  >{{ favorites.isFav('circle', work.circle) ? '−' : '+' }}</el-tag
-                >
+                <div class="values">
+                  <span class="value">{{ work.circle }}</span>
+                  <el-tag
+                    size="small"
+                    class="fav-tag"
+                    @click.stop="fav('circle', work.circle)"
+                    >{{ favorites.isFav('circle', work.circle) ? '−' : '+' }}</el-tag
+                  >
+                </div>
               </div>
               <div class="meta-line" v-if="work.actors.length">
                 <span class="label">声优</span>
@@ -426,7 +428,7 @@ function onRecPointerDown(e: PointerEvent) {
 /* 详情整页收成一列居中，宽度固定上限，避免大屏上信息被拉得过散 */
 .detail {
   width: 100%;
-  max-width: 860px;
+  max-width: 1100px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -450,12 +452,14 @@ function onRecPointerDown(e: PointerEvent) {
   padding: 16px;
 }
 .cover {
+  /* 固定正方形：显式给宽高成比例，且不被 flex 拉伸成竖长条 */
   width: 200px;
-  aspect-ratio: 1 / 1;
+  height: 200px;
+  flex: 0 0 200px;
+  align-self: flex-start;
   border-radius: 10px;
   overflow: hidden;
   position: relative;
-  flex-shrink: 0;
   background: #0d0f12;
 }
 .cover img {
@@ -484,10 +488,10 @@ function onRecPointerDown(e: PointerEvent) {
   line-height: 1.45;
   font-weight: 700;
 }
-/* 数值字段：四列等宽，字段名小字在上，值在下 */
+/* 数值字段：等宽多列，字段名小字在上，值在下 */
 .meta-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px 16px;
 }
 .meta-cell {
@@ -506,22 +510,22 @@ function onRecPointerDown(e: PointerEvent) {
   gap: 6px;
   min-width: 0;
 }
-/* 文本 / 标签字段：字段名占固定宽度的一列，值在右侧成组排布 */
+/* 文本 / 标签字段：字段名占「两字宽」一列，值紧跟其后，间距按内容收紧 */
 .meta-list {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 .meta-line {
-  display: flex;
+  display: grid;
+  grid-template-columns: 2em minmax(0, 1fr);
   align-items: center;
-  gap: 12px;
+  column-gap: 8px;
   font-size: 15px;
   min-height: 24px;
   min-width: 0;
 }
 .meta-line .label {
-  flex: 0 0 56px;
   font-size: 13px;
 }
 .meta-line .value {
@@ -670,10 +674,13 @@ html.image-only .rec {
   .header {
     flex-direction: column;
   }
+  /* 窄屏同样保持正方形（宽高必须一起改） */
   .cover {
     width: 160px;
+    height: 160px;
+    flex-basis: 160px;
   }
-  /* 窄屏四列挤成两列，字段名仍在上 */
+  /* 窄屏多列挤成两列，字段名仍在上 */
   .meta-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

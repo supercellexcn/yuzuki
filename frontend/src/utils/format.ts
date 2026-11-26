@@ -12,10 +12,10 @@ export function formatPrice(price: number | null | undefined): string {
   return price === 0 ? '免费' : `${price.toLocaleString()} 日元`
 }
 
-/** 评论数量：0 时说明确实没人评论，而不是没抓到。 */
+/** 评论数量（详情页独立成项展示）：0 时说明确实没人评论，而不是没抓到。 */
 export function formatRatingNote(count: number | null | undefined): string {
   if (count == null) return ''
-  return count === 0 ? '暂无评论' : `（${count.toLocaleString()} 条评论）`
+  return count === 0 ? '暂无评论' : `${count.toLocaleString()} 条`
 }
 
 /** 评分值：保留两位小数（DLsite 原始精度为 2 位）。 */
