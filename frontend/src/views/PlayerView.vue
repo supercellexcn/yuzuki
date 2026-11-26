@@ -407,7 +407,7 @@ function onRecPointerDown(e: PointerEvent) {
 /* 详情整页收成一列居中，宽度固定上限，避免大屏上信息被拉得过散 */
 .detail {
   width: 100%;
-  max-width: 1100px;
+  max-width: 1320px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
