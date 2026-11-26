@@ -373,6 +373,13 @@ export function useAppearance() {
     // 面板上的次要文字（字段名 / 说明）：同一个前景色降不透明度。
     // 不能继续用固定的 --muted：面板在浅色壁纸上会整体偏亮，固定灰字会糊掉。
     setVar('--panel-muted', rgba(panelFg, 0.62))
+    // 输入框 / 数字框等控件的文字：控件表面 = 面板色上盖一层半透明白
+    // （--el-fill-color-blank 由「控件不透明度」决定）。按这个表面色取反，
+    // 深底给浅字、浅底给深字；控件不透明度滑杆拉到哪一档都能读。
+    const controlSurface = mixRgb(panelMix, [255, 255, 255], controlAlpha)
+    const controlFg = foregroundOn(controlSurface)
+    setVar('--control-fg', controlFg)
+    setVar('--control-muted', rgba(controlFg, 0.55))
     // 作品卡片下半部分也由主题色决定
     setVar('--card-meta-bg', navRgb ? rgba(nav, CARD_META_ALPHA) : '')
 

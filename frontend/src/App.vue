@@ -317,6 +317,9 @@ function scrollToTop() {
   --text: #e8ebf0;
   --muted: #9aa3b0;
   --accent: #6ea8fe;
+  /* 输入类控件的文字色：由 useAppearance 按「控件表面色」取反后覆盖 */
+  --control-fg: #e8ebf0;
+  --control-muted: rgba(232, 235, 240, 0.55);
 
   /* ---- 外观变量（由 composables/useAppearance.ts 按设置覆盖）---- */
   --wallpaper-image: none;
@@ -442,6 +445,60 @@ html.has-acrylic .el-table {
   --el-button-disabled-bg-color: transparent;
   --el-button-disabled-text-color: rgba(255, 255, 255, 0.32);
   --el-button-disabled-border-color: rgba(255, 255, 255, 0.1);
+}
+/*
+ * 表单控件文字反色（同样是项目级约定）：EP 浅色主题给控件的是深灰文字，
+ * 而控件底色是「面板色 + 半透明白」，控件不透明度调低时底色接近深色面板，
+ * 深灰字就基本看不见了（设置页的源路径 / 代理 / 封面目录 / 数字输入都中招）。
+ * 这里统一用 useAppearance 按控件表面色取反出来的 --control-fg，
+ * 深底给浅字、浅底给深字，随「控件不透明度」自动切换。
+ */
+/* 直接覆盖 EP 的输入框变量，内部所有状态（含 focus / disabled）都会跟着走 */
+.el-input,
+.el-textarea,
+.el-select,
+.el-input-number {
+  --el-input-text-color: var(--control-fg);
+  --el-input-placeholder-color: var(--control-muted);
+  --el-input-icon-color: var(--control-muted);
+}
+.el-input__inner,
+.el-textarea__inner,
+.el-select__selected-item,
+.el-select__placeholder,
+.el-select__input,
+.el-range-input,
+.el-input__prefix,
+.el-input__suffix,
+.el-input__count {
+  color: var(--control-fg);
+}
+.el-input__inner::placeholder,
+.el-textarea__inner::placeholder,
+.el-select__placeholder.is-transparent {
+  color: var(--control-muted);
+}
+.el-input.is-disabled .el-input__inner,
+.el-input__inner:disabled,
+.el-textarea__inner:disabled {
+  color: var(--control-muted);
+  -webkit-text-fill-color: var(--control-muted);
+}
+/* 数字框两侧的 +/- 按钮：EP 给的是不透明浅灰底，深色面板上会突兀且图标发灰 */
+.el-input-number__decrease,
+.el-input-number__increase {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--panel-fg);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+.el-input-number__decrease:hover,
+.el-input-number__increase:hover {
+  color: var(--accent);
+}
+/* 复选框 / 单选框的说明文字跟着面板前景色走 */
+.el-checkbox__label,
+.el-radio__label {
+  color: var(--panel-fg);
 }
 /*
  * 全屏播放器的整屏蒙版：底色不透明度跟随面板透明度，模糊跟随面板模糊 */

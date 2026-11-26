@@ -362,6 +362,7 @@ docker compose up -d --build                             # ← 必须带 --build
 
 | 日期 | 改动 |
 | --- | --- |
+| 2026-11-26 | 表单控件文字看不清（设置页源路径 / 代理 / 封面目录 / 数字框 / 色值输入）统一修掉：EP 浅色主题的控件文字是固定深灰，而控件底是「面板色 + 半透明白」，控件不透明度一低就变成灰底灰字。新增 `--control-fg` / `--control-muted` —— `useAppearance` 按「面板色 ∘ 半透明白@控件不透明度」算出**控件表面色**再 `foregroundOn` 取反（深底给浅字、浅底给深字，随不透明度滑杆自动切换）；`App.vue` 全局覆盖 `--el-input-text-color` / `--el-input-placeholder-color` / `--el-input-icon-color` 及 input / textarea / select / input-number 的文字与占位符，数字框 +/- 改成半透明白底 + 面板前景色，复选框 / 单选标签跟随 `--panel-fg`。这条也写进 `CLAUDE.md` 的反色约定 |
 | 2026-11-26 | 「移动到 / 复制到」浮层去掉出现 / 消失的放大缩小动画，与文件操作主窗口一致：`.picker-overlay` / `.picker-panel` 显式 `animation: none; transition: none`，并关掉 `el-tree` 展开的高度过渡（`.el-tree-node__children { transition: none }`）—— 之前浮层刚打开时整棵树从 0 撑开，看起来像窗口在长大 / 缩小 |
 | 2026-11-26 | 修复「移动到 / 复制到」目标选择看不清：原来是套在主对话框里的**第二层 `el-dialog`**，两层半透明玻璃 + 两层遮罩叠出来的灰底把树节点文字压到几乎不可读。现改成同一对话框内的独立浮层（`.picker-overlay` + `.picker-panel`）——面板底色固定 `#1b1e24` 不透明，标题 / 选中路径 / 目标路径统一用 `--panel-fg` / `--panel-muted`，目录树改用 SidebarIcon 文件夹图标并补齐 `color` / 悬停底色 / 当前项高亮 / 空文本色，按钮区用统一的反色按钮 + 主题色主按钮 |
 | 2026-11-26 | 按钮反色提升为**全局约定**（`App.vue` 统一覆盖）：Element Plus 是浅色主题，未指定 `type` 的 `el-button` 原本是半透明白底 + 深灰字，在深色面板上突兀且字发灰。现用一个全局选择器把所有「非语义色、非 link/text」按钮改成透明底 + `--panel-fg` 浅色字 + 淡边框，悬停 / 按下转主题色，禁用态降到 32% 白；`type="primary/success/warning/danger/info"` 的按钮保持原语义色。随之删除 `WorksAdmin` 里临时的 `.ghost-btn`，作品管理、文件操作、操作日志、设置页等所有默认按钮一次性统一（这条约定已写入 `CLAUDE.md`） |
