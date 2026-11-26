@@ -358,10 +358,37 @@ docker compose up -d --build                             # ← 必须带 --build
   2. 双 `<audio>` 元素交替播放（社区对该问题的常用 workaround）——会导致通知栏显示的曲目与界面实际播放的不一致，以及循环播放。
   如需继续处理，建议先找一台设备确认「换曲瞬间是否存在没有元素在播的空窗」，再决定方向。
 
+## 数据库损坏的恢复
+
+启动日志出现 `Error: database disk image is malformed`，或启动自检打印
+`[yuzuki] 数据库自检未通过`，说明 `/data/yuzuki.db` 的页结构已经损坏
+（多见于容器被强杀 / 掉电 / 边运行边从 NAS 复制备份）。数据一般仍能读出来，
+按下面步骤重建即可，**不需要重新扫描元数据**：
+
+1. 停后端：`docker compose stop backend`（别用 `docker kill` / `kill -9`）。后端收到
+   `SIGTERM` 会先关库做 WAL checkpoint，正常退出不会二次损伤。
+2. 备份整个数据目录：`cp -a backend/data backend/data.bak-<时间>`（含 `-wal` / `-shm`）。
+3. 重建数据库，任选一种：
+   - 有 `sqlite3` CLI：`sqlite3 yuzuki.db ".recover" | sqlite3 yuzuki.repaired.db`
+   - 没有 CLI：用任意 SQLite 客户端执行 `VACUUM INTO 'yuzuki.repaired.db'`；
+     若仍报索引 / 唯一约束错误，就新建空库按表 `INSERT OR REPLACE` 复制。
+     注意 `work_tags` / `work_actors` / `work_translations` 是联合主键，要用
+     `SELECT DISTINCT` 去重（本次现场就是 `work_tags` 多了 2 条重复行，
+     导致 `REINDEX` 直接失败）。
+4. 校验：`PRAGMA integrity_check;` 必须只返回一行 `ok`。
+5. 替换：删掉 `yuzuki.db` / `yuzuki.db-wal` / `yuzuki.db-shm`，把修复库改名成
+   `yuzuki.db`，再 `docker compose start backend`。
+6. 起来后建议跑一次扫描，把 `files` 表与磁盘对齐（不会重抓元数据）。
+
+预防：后端已在 `SIGTERM` / `SIGINT` 时优雅关库，`docker-compose.yml` 也给 backend 设了
+`stop_grace_period: 20s`；请用 `docker compose stop / restart` 而不是强杀，也不要在
+容器运行时整目录复制 / 还原 `backend/data`。
+
 ## 最近更新
 
 | 日期 | 改动 |
 | --- | --- |
+| 2026-11-26 | 修复 NAS 部署后 `database disk image is malformed`：① 后端新增**优雅退出** —— 收到 `SIGTERM` / `SIGINT` 先 `closeDb()`（WAL checkpoint）再退出，`docker-compose.yml` 给 backend 加 `stop_grace_period: 20s`，避免容器被强杀在写事务中途；② 启动时跑一次 `PRAGMA quick_check`，库损坏会直接打明确日志而不是等接口 500；③ README 新增「数据库损坏的恢复」：现场是 `files` 表 B 树 rowid 乱序 + 多个索引条目数不符，且 `work_tags` 有 2 条重复导致 `REINDEX` 失败，最终用「空库 + 按表 `INSERT OR REPLACE` 复制（联合主键表 `SELECT DISTINCT` 去重）」重建，`integrity_check` 恢复为 `ok`（`works` 7685 / `files` 299359 / `work_recommendations` 182793 全部保留） |
 | 2026-11-26 | 作品管理表头支持排序：文件夹 / RJ / 简中 RJ / 繁中 RJ 四列 `sortable="custom"`，列名后是 Element Plus 的两个三角形拼成的菱形箭头 —— 升序点亮上方三角、降序点亮下方三角（都用 `--accent` 主题色，未选中的一半 38% 白）。后端 `GET /api/admin/works` 新增 `sort`（`folder` / `rj` / `rj_hans` / `rj_hant`）与 `order`（`asc` / `desc`）参数；「文件夹」按**相对扫描源根目录的路径**排序（即作品文件夹名，多源路径混排也不会被盘符 / 目录前缀干扰），简繁 RJ 的空值统一按空串参与排序，都带 `rj_code` 兜底避免同值时跳动 |
 | 2026-11-26 | 设置页剩下的「看不清」一次补齐（上一轮只修了输入框）：① **分段控件**（作品卡片大小，`el-radio-button`）未选中用 `--control-fg` 文字 + 控件底色、选中用强调色底 + `--accent-fg` 文字；② `el-switch` 标签用 `--panel-fg`、未选中轨道半透明白；③ `el-progress` 百分比文字 `--panel-fg`、轨道半透明白；④ 复选框外框半透明白底 + 淡边，选中填强调色、勾色用 `--accent-fg`；⑤ 颜色选择器触发框描边提亮；⑥ 设置页内的状态标签（`el-tag`）改半透明底 + 提亮文字（success/warning/danger 各自配色），滑块轨道改半透明白、刻度文字 `--panel-muted`。以上除设置页标签/滑块（局部样式）外都在 `App.vue` 全局，其它页面同类控件一并生效 |
 | 2026-11-26 | 表单控件文字看不清（设置页源路径 / 代理 / 封面目录 / 数字框 / 色值输入）统一修掉：EP 浅色主题的控件文字是固定深灰，而控件底是「面板色 + 半透明白」，控件不透明度一低就变成灰底灰字。新增 `--control-fg` / `--control-muted` —— `useAppearance` 按「面板色 ∘ 半透明白@控件不透明度」算出**控件表面色**再 `foregroundOn` 取反（深底给浅字、浅底给深字，随不透明度滑杆自动切换）；`App.vue` 全局覆盖 `--el-input-text-color` / `--el-input-placeholder-color` / `--el-input-icon-color` 及 input / textarea / select / input-number 的文字与占位符，数字框 +/- 改成半透明白底 + 面板前景色，复选框 / 单选标签跟随 `--panel-fg`。这条也写进 `CLAUDE.md` 的反色约定 |
