@@ -92,42 +92,55 @@
       根目录即作品文件夹（RJxxxxx-声优），可以整级改名；移动 / 复制只在本作品文件夹内。文件夹与多选下载会打包成 zip（浏览器无法直接下载文件夹）。
     </div>
 
-    <!-- 移动 / 复制的目标文件夹选择 -->
-    <el-dialog
-      v-model="pickerVisible"
-      :title="pickerMode === 'move' ? '移动到…' : '复制到…'"
-      width="520px"
-      append-to-body
-      :close-on-click-modal="false"
-    >
-      <div class="picker-src">选中：{{ pickerEntry?.rel }}</div>
-      <el-tree
-        :data="treeData"
-        node-key="rel"
-        :props="{ label: 'name', children: 'children' }"
-        highlight-current
-        default-expand-all
-        empty-text="没有可选的文件夹"
-        @node-click="onTreeClick"
-      >
-        <template #default="{ data }">
-          <span class="tree-node">📁 {{ data.name }}</span>
-        </template>
-      </el-tree>
-      <template #footer>
-        <div class="picker-footer">
+    <!--
+      移动 / 复制的目标选择：用同一对话框内的浮层，不再套第二层 el-dialog。
+      嵌套对话框会在深色玻璃上再叠一层半透明面板 + 一层遮罩，两层玻璃叠出来的
+      灰底把文字压到几乎看不清；这里改成独立浮层，底色固定不透明，文字统一用
+      面板前景色，对比度可控。
+    -->
+    <div v-if="pickerVisible" class="picker-overlay" @click.self="pickerVisible = false">
+      <div class="picker-panel">
+        <div class="picker-head">
+          <span class="picker-title">{{ pickerMode === 'move' ? '移动到…' : '复制到…' }}</span>
+          <button class="picker-close" type="button" aria-label="关闭" @click="pickerVisible = false">✕</button>
+        </div>
+        <div class="picker-src">选中：<span>{{ pickerEntry?.rel }}</span></div>
+        <div class="picker-tree">
+          <el-tree
+            :data="treeData"
+            node-key="rel"
+            :props="{ label: 'name', children: 'children' }"
+            highlight-current
+            default-expand-all
+            empty-text="没有可选的文件夹"
+            @node-click="onTreeClick"
+          >
+            <template #default="{ data }">
+              <span class="tree-node">
+                <SidebarIcon name="folder" class="picker-folder" />{{ data.name }}
+              </span>
+            </template>
+          </el-tree>
+        </div>
+        <div class="picker-foot">
           <span class="picker-target">
             目标：{{ pickerTarget === null ? '（未选择）' : pickerTarget || '作品根目录' }}
           </span>
-          <div>
-            <el-button @click="pickerVisible = false">取消</el-button>
-            <el-button type="primary" :disabled="pickerTarget === null" :loading="acting" @click="confirmPicker">
+          <div class="picker-actions">
+            <el-button size="small" @click="pickerVisible = false">取消</el-button>
+            <el-button
+              size="small"
+              type="primary"
+              :disabled="pickerTarget === null"
+              :loading="acting"
+              @click="confirmPicker"
+            >
               确定{{ pickerMode === 'move' ? '移动' : '复制' }}
             </el-button>
           </div>
         </div>
-      </template>
-    </el-dialog>
+      </div>
+    </div>
   </el-dialog>
 </template>
 
@@ -686,16 +699,104 @@ async function downloadAll() {
   font-size: 12px;
   color: var(--muted);
 }
+.picker-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.5);
+}
+/* 不透明底色：叠在毛玻璃对话框上不会被“洗灰”，文字对比度稳定 */
+.picker-panel {
+  width: 520px;
+  max-width: calc(100vw - 40px);
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  background: #1b1e24;
+  color: var(--panel-fg);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 14px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.picker-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+.picker-close {
+  background: transparent;
+  border: none;
+  color: var(--panel-fg);
+  opacity: 0.6;
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+  padding: 4px 6px;
+  border-radius: 6px;
+}
+.picker-close:hover {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.08);
+}
 .picker-src {
   font-size: 12px;
-  color: var(--muted);
-  margin-bottom: 8px;
+  color: var(--panel-muted);
   word-break: break-all;
 }
+.picker-src span {
+  color: var(--panel-fg);
+}
+.picker-tree {
+  max-height: 46vh;
+  overflow: auto;
+  padding: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+}
+.picker-tree :deep(.el-tree) {
+  background: transparent;
+  color: var(--panel-fg);
+  --el-tree-node-hover-bg-color: rgba(255, 255, 255, 0.08);
+}
+.picker-tree :deep(.el-tree-node__content) {
+  height: 30px;
+  border-radius: 6px;
+}
+.picker-tree :deep(.el-tree-node.is-current > .el-tree-node__content) {
+  background: rgba(110, 168, 254, 0.2);
+}
+.picker-tree :deep(.el-tree-node__expand-icon) {
+  color: var(--panel-muted);
+}
+.picker-tree :deep(.el-tree-node__expand-icon.is-leaf) {
+  color: transparent;
+}
+.picker-tree :deep(.el-tree__empty-text) {
+  color: var(--panel-muted);
+}
 .tree-node {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 13px;
 }
-.picker-footer {
+.picker-folder {
+  width: 14px;
+  height: 14px;
+  color: #a8b8cf;
+}
+.picker-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -703,8 +804,17 @@ async function downloadAll() {
 }
 .picker-target {
   font-size: 12px;
-  color: var(--muted);
+  color: var(--panel-muted);
   word-break: break-all;
   text-align: left;
+}
+.picker-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+.picker-actions :deep(.el-button + .el-button) {
+  margin-left: 0;
 }
 </style>
