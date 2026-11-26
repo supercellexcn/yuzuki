@@ -373,6 +373,16 @@ export interface FsEntry {
   mtime: string
 }
 
+/** 文件操作：层级树节点（files=1 时含文件与大小 / 时间） */
+export interface FsNode {
+  name: string
+  rel: string
+  type: 'dir' | 'file'
+  size?: number
+  mtime?: string
+  children: FsNode[]
+}
+
 export interface FsListResponse {
   path: string
   root_name: string

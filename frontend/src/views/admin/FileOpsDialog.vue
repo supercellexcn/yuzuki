@@ -2,7 +2,7 @@
   <el-dialog
     :model-value="modelValue"
     :title="`文件操作 · ${rj}`"
-    width="900px"
+    width="1000px"
     append-to-body
     :close-on-click-modal="false"
     :close-on-press-escape="false"
@@ -10,67 +10,88 @@
     @open="onOpen"
     @closed="onClosed"
   >
-    <div class="fs-head">
-      <el-breadcrumb separator="/" class="crumbs">
-        <el-breadcrumb-item>
-          <a class="crumb" @click.prevent="go('')">{{ rootName || '作品文件夹' }}</a>
-        </el-breadcrumb-item>
-        <el-breadcrumb-item v-for="(seg, i) in segments" :key="i">
-          <a class="crumb" @click.prevent="go(segmentRel(i))">{{ seg }}</a>
-        </el-breadcrumb-item>
-      </el-breadcrumb>
-      <div class="head-actions">
-        <el-button size="small" :disabled="!rel" @click="goUp">上一级</el-button>
+    <div class="bar">
+      <div class="bar-left">
+        <el-button size="small" @click="expandAll">展开全部</el-button>
+        <el-button size="small" @click="collapseAll">折叠全部</el-button>
         <el-button size="small" :loading="loading" @click="reload">刷新</el-button>
-        <el-button size="small" @click="renameCurrent">重命名当前文件夹</el-button>
+      </div>
+      <div class="bar-right">
+        <span class="hint">拖动文件 / 文件夹到文件夹上即可移动（悬停会自动展开）</span>
+        <el-button size="small" type="primary" plain :disabled="!selected.size" @click="downloadSelected">
+          下载选中{{ selected.size ? `（${selected.size}）` : '' }}
+        </el-button>
+        <el-button size="small" :loading="packing" @click="downloadAll">下载整包</el-button>
       </div>
     </div>
 
-    <el-table
-      :data="entries"
-      v-loading="loading"
-      size="small"
-      height="440"
-      row-key="rel"
-      empty-text="空文件夹"
-    >
-      <el-table-column label="名称" min-width="330">
-        <template #default="{ row }">
-          <span
-            class="entry-name"
-            :class="{ dir: row.type === 'dir' }"
-            @click="row.type === 'dir' ? go(row.rel) : undefined"
-          >
-            <span class="entry-icon">{{ row.type === 'dir' ? '📁' : '📄' }}</span>
-            <span class="entry-text">{{ row.name }}</span>
+    <div class="tree-head">
+      <span class="col-name">名称</span>
+      <span class="col-size">大小</span>
+      <span class="col-time">修改时间</span>
+      <span class="col-act">操作</span>
+      <span class="col-check">下载</span>
+    </div>
+
+    <div class="tree" v-loading="loading">
+      <div
+        v-for="row in rows"
+        :key="row.node.rel || 'root'"
+        class="fs-row"
+        :class="{
+          'is-root': row.node.rel === '',
+          'drop-target': dropRel !== null && dropRel === row.node.rel,
+          'is-dragging': dragRel !== null && dragRel === row.node.rel,
+        }"
+        :draggable="row.node.rel !== ''"
+        @dragstart="onDragStart(row.node, $event)"
+        @dragend="onDragEnd"
+        @dragover="onDragOver(row.node, $event)"
+        @dragleave="onDragLeave(row.node)"
+        @drop="onDrop(row.node, $event)"
+      >
+        <span class="col-name">
+          <span class="gutter">
+            <span v-for="(has, i) in row.guides" :key="i" class="g" :class="{ line: has }"></span>
+            <span v-if="row.depth > 0" class="g elbow" :class="{ last: row.isLast }"></span>
           </span>
-        </template>
-      </el-table-column>
-      <el-table-column label="大小" width="110" align="right">
-        <template #default="{ row }">{{ row.type === 'dir' ? '—' : formatSize(row.size) }}</template>
-      </el-table-column>
-      <el-table-column label="修改时间" width="170">
-        <template #default="{ row }">{{ formatTime(row.mtime) }}</template>
-      </el-table-column>
-      <el-table-column label="操作" width="248" fixed="right">
-        <template #default="{ row }">
-          <el-button size="small" @click="renameEntry(row)">改名</el-button>
-          <el-button size="small" @click="openPicker(row, 'move')">移动</el-button>
-          <el-button size="small" @click="openPicker(row, 'copy')">复制</el-button>
-          <el-button
-            v-if="row.type === 'file'"
-            size="small"
-            type="primary"
-            plain
-            @click="download(row)"
+          <span
+            class="toggle"
+            :class="{ empty: row.node.type !== 'dir' || !row.node.children.length }"
+            @click="toggle(row.node)"
           >
+            {{ row.node.type === 'dir' && row.node.children.length ? (expanded.has(row.node.rel) ? '▾' : '▸') : '' }}
+          </span>
+          <span class="node-icon">{{ row.node.type === 'dir' ? '📁' : '📄' }}</span>
+          <span class="node-name" :title="row.node.name" @click="toggle(row.node)">{{ row.node.name }}</span>
+        </span>
+        <span class="col-size">{{ row.node.type === 'dir' ? '—' : formatSize(row.node.size || 0) }}</span>
+        <span class="col-time">{{ row.node.type === 'dir' ? '—' : formatTime(row.node.mtime || '') }}</span>
+        <span class="col-act">
+          <el-button link size="small" @click="renameNode(row.node)">改名</el-button>
+          <template v-if="row.node.rel !== ''">
+            <el-button v-if="row.node.type === 'dir'" link size="small" @click="openPicker(row.node, 'move')">
+              移动
+            </el-button>
+            <el-button link size="small" @click="openPicker(row.node, 'copy')">复制</el-button>
+          </template>
+          <el-button v-if="row.node.rel !== ''" link size="small" @click="downloadNode(row.node)">
             下载
           </el-button>
-        </template>
-      </el-table-column>
-    </el-table>
+        </span>
+        <span class="col-check">
+          <el-checkbox
+            v-if="row.node.type === 'file'"
+            :model-value="selected.has(row.node.rel)"
+            @change="(v: boolean) => toggleSelect(row.node, v)"
+          />
+        </span>
+      </div>
+      <div v-if="!loading && rows.length <= 1" class="empty">作品文件夹是空的</div>
+    </div>
+
     <div class="tip">
-      根目录即作品文件夹（RJxxxxx-声优），可以整级改名；移动 / 复制只在作品文件夹内进行。所有操作会记入作品管理的「操作日志」。
+      根目录即作品文件夹（RJxxxxx-声优），可以整级改名；移动 / 复制只在本作品文件夹内。文件夹与多选下载会打包成 zip（浏览器无法直接下载文件夹）。
     </div>
 
     <!-- 移动 / 复制的目标文件夹选择 -->
@@ -97,7 +118,9 @@
       </el-tree>
       <template #footer>
         <div class="picker-footer">
-          <span class="picker-target">目标：{{ pickerTarget || '（未选择）' }}</span>
+          <span class="picker-target">
+            目标：{{ pickerTarget === null ? '（未选择）' : pickerTarget || '作品根目录' }}
+          </span>
           <div>
             <el-button @click="pickerVisible = false">取消</el-button>
             <el-button type="primary" :disabled="pickerTarget === null" :loading="acting" @click="confirmPicker">
@@ -113,8 +136,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { fsCopy, fsDirTree, fsDownloadUrl, fsList, fsMove, fsRename } from '../../api'
-import type { FsDirNode, FsEntry } from '../../api/types'
+import { fsCopy, fsDirTree, fsDownloadUrl, fsFullTree, fsMove, fsRename, fsZipUrl } from '../../api'
+import type { FsDirNode, FsNode } from '../../api/types'
 
 const props = defineProps<{ modelValue: boolean; rj: string }>()
 const emit = defineEmits<{
@@ -122,21 +145,61 @@ const emit = defineEmits<{
   (e: 'changed'): void
 }>()
 
-const rel = ref('')
+interface Row {
+  node: FsNode
+  depth: number
+  guides: boolean[]
+  isLast: boolean
+}
+
+const tree = ref<FsNode[]>([])
 const rootName = ref('')
-const entries = ref<FsEntry[]>([])
 const loading = ref(false)
-const segments = computed(() => (rel.value ? rel.value.split('/') : []))
+const packing = ref(false)
+const expanded = ref<Set<string>>(new Set(['']))
+const selected = ref<Set<string>>(new Set())
+
+const dragRel = ref<string | null>(null)
+const dropRel = ref<string | null>(null)
+let hoverTimer: number | undefined
 
 const pickerVisible = ref(false)
 const pickerMode = ref<'move' | 'copy'>('move')
-const pickerEntry = ref<FsEntry | null>(null)
+const pickerEntry = ref<FsNode | null>(null)
 const pickerTarget = ref<string | null>(null)
 const treeData = ref<Array<{ name: string; rel: string; children: FsDirNode[] }>>([])
 const acting = ref(false)
 
-function segmentRel(i: number): string {
-  return segments.value.slice(0, i + 1).join('/')
+const rootNode = computed<FsNode>(() => ({
+  name: rootName.value || '作品文件夹',
+  rel: '',
+  type: 'dir',
+  children: tree.value,
+}))
+
+/** 把树按当前展开状态摊平成带「连接线」信息的行 */
+const rows = computed<Row[]>(() => {
+  const out: Row[] = []
+  const walk = (nodes: FsNode[], depth: number, guides: boolean[]) => {
+    nodes.forEach((n, i) => {
+      const isLast = i === nodes.length - 1
+      out.push({ node: n, depth, guides, isLast })
+      if (n.type === 'dir' && expanded.value.has(n.rel) && n.children.length) {
+        walk(n.children, depth + 1, [...guides, !isLast])
+      }
+    })
+  }
+  walk([rootNode.value], 0, [])
+  return out
+})
+
+function collectDirs(nodes: FsNode[], into: Set<string>) {
+  for (const n of nodes) {
+    if (n.type === 'dir') {
+      into.add(n.rel)
+      collectDirs(n.children, into)
+    }
+  }
 }
 
 function formatSize(v: number): string {
@@ -153,18 +216,23 @@ function formatSize(v: number): string {
 
 function formatTime(v: string): string {
   if (!v) return '—'
-  const d = new Date(v.includes('T') || v.includes('Z') ? v : v.replace(' ', 'T') + 'Z')
+  const d = new Date(v)
   if (Number.isNaN(d.getTime())) return v
   return d.toLocaleString()
 }
 
-async function list(path: string) {
+async function loadTree(opts: { keepExpand?: boolean; keepSelection?: boolean } = {}) {
   loading.value = true
   try {
-    const res = await fsList(props.rj, path)
-    rel.value = res.path
+    const res = await fsFullTree(props.rj)
     rootName.value = res.root_name
-    entries.value = res.entries
+    tree.value = res.children
+    if (!opts.keepExpand) {
+      const dirs = new Set<string>([''])
+      collectDirs(res.children, dirs)
+      expanded.value = dirs
+    }
+    if (!opts.keepSelection) selected.value = new Set()
   } catch (e) {
     ElMessage.error('读取目录失败：' + (e as Error).message)
   } finally {
@@ -172,31 +240,112 @@ async function list(path: string) {
   }
 }
 
-function go(path: string) {
-  void list(path)
-}
-
-function goUp() {
-  const parts = rel.value.split('/')
-  parts.pop()
-  void list(parts.join('/'))
-}
-
 function reload() {
-  void list(rel.value)
+  void loadTree({ keepExpand: true, keepSelection: true })
 }
 
 function onOpen() {
-  rel.value = ''
-  entries.value = []
-  void list('')
+  selected.value = new Set()
+  expanded.value = new Set([''])
+  void loadTree()
 }
 
 function onClosed() {
   pickerVisible.value = false
   treeData.value = []
+  dragRel.value = null
+  dropRel.value = null
+  window.clearTimeout(hoverTimer)
 }
 
+function expandAll() {
+  const dirs = new Set<string>([''])
+  collectDirs(tree.value, dirs)
+  expanded.value = dirs
+}
+
+function collapseAll() {
+  expanded.value = new Set([''])
+}
+
+function toggle(node: FsNode) {
+  if (node.type !== 'dir' || !node.children.length) return
+  const next = new Set(expanded.value)
+  if (next.has(node.rel)) next.delete(node.rel)
+  else next.add(node.rel)
+  expanded.value = next
+}
+
+function toggleSelect(node: FsNode, v: boolean) {
+  const next = new Set(selected.value)
+  if (v) next.add(node.rel)
+  else next.delete(node.rel)
+  selected.value = next
+}
+
+// ---- 拖拽移动 ----
+function onDragStart(node: FsNode, e: DragEvent) {
+  if (node.rel === '') {
+    e.preventDefault()
+    return
+  }
+  dragRel.value = node.rel
+  if (e.dataTransfer) {
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', node.rel)
+  }
+}
+
+function onDragOver(node: FsNode, e: DragEvent) {
+  if (node.type !== 'dir') return
+  const src = dragRel.value
+  if (!src || src === node.rel) return
+  if (node.rel.startsWith(`${src}/`)) return // 不能拖进自己的子目录
+  e.preventDefault()
+  if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
+  dropRel.value = node.rel
+  // 悬停在折叠的文件夹上 600ms 自动展开
+  if (!expanded.value.has(node.rel)) {
+    window.clearTimeout(hoverTimer)
+    hoverTimer = window.setTimeout(() => {
+      const next = new Set(expanded.value)
+      next.add(node.rel)
+      expanded.value = next
+    }, 600)
+  }
+}
+
+function onDragLeave(node: FsNode) {
+  if (dropRel.value === node.rel) dropRel.value = null
+  window.clearTimeout(hoverTimer)
+}
+
+function onDragEnd() {
+  dragRel.value = null
+  dropRel.value = null
+  window.clearTimeout(hoverTimer)
+}
+
+async function onDrop(node: FsNode, e: DragEvent) {
+  e.preventDefault()
+  const src = dragRel.value
+  onDragEnd()
+  if (!src || node.type !== 'dir' || src === node.rel) return
+  if (node.rel.startsWith(`${src}/`)) {
+    ElMessage.warning('不能移动到自身或子目录内')
+    return
+  }
+  try {
+    await fsMove(props.rj, src, node.rel)
+    ElMessage.success(node.rel ? `已移动到「${node.name}」` : '已移动到作品根目录')
+    void loadTree({ keepExpand: true, keepSelection: false })
+    emit('changed')
+  } catch (err) {
+    ElMessage.error('移动失败：' + (err as Error).message)
+  }
+}
+
+// ---- 改名 ----
 async function promptRename(title: string, current: string): Promise<string | null> {
   try {
     const { value } = await ElMessageBox.prompt(title, '重命名', {
@@ -218,14 +367,13 @@ async function promptRename(title: string, current: string): Promise<string | nu
   }
 }
 
-async function renameCurrent() {
-  const current = rel.value ? segments.value[segments.value.length - 1] : rootName.value
+async function renameNode(node: FsNode) {
   const name = await promptRename(
-    rel.value ? `重命名文件夹「${current}」` : `重命名作品文件夹「${current}」`,
-    current
+    node.rel ? `重命名「${node.name}」` : `重命名作品文件夹「${node.name}」`,
+    node.name
   )
   if (!name) return
-  if (!rel.value) {
+  if (!node.rel) {
     try {
       await ElMessageBox.confirm(
         '这是作品文件夹本身。改名后媒体库路径会同步更新，但 RJ 号（识别作品用）不会改动；若新名字里没有 RJ 号，下次扫描可能识别不到该作品。继续？',
@@ -237,38 +385,24 @@ async function renameCurrent() {
     }
   }
   try {
-    const res = await fsRename(props.rj, rel.value, name)
+    await fsRename(props.rj, node.rel, name)
     ElMessage.success('已改名')
-    if (!rel.value) rootName.value = name
-    else if (res.path) rel.value = res.path
-    void list(rel.value)
+    void loadTree({ keepExpand: true, keepSelection: false })
     emit('changed')
   } catch (e) {
     ElMessage.error('改名失败：' + (e as Error).message)
   }
 }
 
-async function renameEntry(row: FsEntry) {
-  const name = await promptRename(`重命名「${row.name}」`, row.name)
-  if (!name) return
-  try {
-    await fsRename(props.rj, row.rel, name)
-    ElMessage.success('已改名')
-    void list(rel.value)
-    emit('changed')
-  } catch (e) {
-    ElMessage.error('改名失败：' + (e as Error).message)
-  }
-}
-
-async function openPicker(row: FsEntry, mode: 'move' | 'copy') {
+// ---- 移动 / 复制（按钮方式，目标用树选择） ----
+async function openPicker(node: FsNode, mode: 'move' | 'copy') {
   pickerMode.value = mode
-  pickerEntry.value = row
-  pickerTarget.value = rel.value
+  pickerEntry.value = node
+  pickerTarget.value = ''
   pickerVisible.value = true
   try {
-    const tree = await fsDirTree(props.rj)
-    treeData.value = [{ name: `${tree.root_name}（作品根目录）`, rel: '', children: tree.children }]
+    const t = await fsDirTree(props.rj)
+    treeData.value = [{ name: `${t.root_name}（作品根目录）`, rel: '', children: t.children }]
   } catch (e) {
     treeData.value = []
     ElMessage.error('读取目录树失败：' + (e as Error).message)
@@ -289,7 +423,7 @@ async function confirmPicker() {
     else await fsCopy(props.rj, entry.rel, target)
     ElMessage.success(pickerMode.value === 'move' ? '已移动' : '已复制')
     pickerVisible.value = false
-    void list(rel.value)
+    void loadTree({ keepExpand: true, keepSelection: false })
     emit('changed')
   } catch (e) {
     ElMessage.error((pickerMode.value === 'move' ? '移动失败：' : '复制失败：') + (e as Error).message)
@@ -298,58 +432,198 @@ async function confirmPicker() {
   }
 }
 
-function download(row: FsEntry) {
-  const url = fsDownloadUrl(props.rj, row.rel)
+// ---- 下载 ----
+function triggerDownload(url: string) {
   const a = document.createElement('a')
   a.href = url
-  a.download = row.name
+  a.download = ''
   document.body.appendChild(a)
   a.click()
   a.remove()
 }
 
+function downloadNode(node: FsNode) {
+  if (node.type === 'file') triggerDownload(fsDownloadUrl(props.rj, node.rel))
+  else triggerDownload(fsZipUrl(props.rj, [node.rel || '.']))
+}
+
+function downloadSelected() {
+  const rels = [...selected.value]
+  if (!rels.length) return
+  if (rels.length === 1) triggerDownload(fsDownloadUrl(props.rj, rels[0]))
+  else triggerDownload(fsZipUrl(props.rj, rels))
+}
+
+async function downloadAll() {
+  try {
+    await ElMessageBox.confirm(
+      '将把整个作品文件夹打包成 zip 下载，文件较多或较大时需要等一会儿（不压缩，仅打包）。继续？',
+      '下载整包',
+      { type: 'warning', confirmButtonText: '开始打包', cancelButtonText: '取消' }
+    )
+  } catch {
+    return
+  }
+  packing.value = true
+  try {
+    triggerDownload(fsZipUrl(props.rj, ['.']))
+  } finally {
+    window.setTimeout(() => {
+      packing.value = false
+    }, 1500)
+  }
+}
 </script>
 
 <style scoped>
-.fs-head {
+.bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 8px;
   flex-wrap: wrap;
+  margin-bottom: 10px;
 }
-.crumbs {
-  min-width: 0;
-}
-.crumb {
-  cursor: pointer;
-  color: var(--accent);
-}
-.head-actions {
+.bar-left,
+.bar-right {
   display: flex;
-  gap: 6px;
-}
-.entry-name {
-  display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-width: 0;
 }
-.entry-name.dir {
-  cursor: pointer;
+.hint {
+  font-size: 12px;
+  color: var(--muted);
 }
-.entry-name.dir:hover .entry-text {
-  color: var(--accent);
-}
-.entry-icon {
+.tree-head,
+.fs-row {
+  display: flex;
+  align-items: center;
+  min-height: 30px;
   font-size: 13px;
-  opacity: 0.9;
 }
-.entry-text {
+.tree-head {
+  height: 30px;
+  color: var(--muted);
+  font-size: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.col-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+.col-size {
+  width: 96px;
+  text-align: right;
+  color: var(--muted);
+  font-size: 12px;
+  flex: 0 0 96px;
+}
+.col-time {
+  width: 158px;
+  color: var(--muted);
+  font-size: 12px;
+  flex: 0 0 158px;
+  padding-left: 8px;
+}
+.col-act {
+  width: 208px;
+  flex: 0 0 208px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.col-check {
+  width: 52px;
+  flex: 0 0 52px;
+  display: flex;
+  justify-content: center;
+}
+.tree {
+  max-height: 62vh;
+  overflow: auto;
+  padding: 2px 0;
+  position: relative;
+}
+.fs-row:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+.fs-row.is-root {
+  font-weight: 600;
+}
+.fs-row.is-dragging {
+  opacity: 0.45;
+}
+.fs-row.drop-target {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.gutter {
+  display: flex;
+  flex: 0 0 auto;
+  align-self: stretch;
+}
+.g {
+  position: relative;
+  width: 16px;
+  flex: 0 0 16px;
+  align-self: stretch;
+}
+.g.line::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid var(--border);
+}
+.elbow::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid var(--border);
+}
+.elbow.last::before {
+  bottom: 50%;
+}
+.elbow::after {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 50%;
+  width: 9px;
+  border-top: 1px solid var(--border);
+}
+.toggle {
+  width: 14px;
+  flex: 0 0 14px;
+  text-align: center;
+  color: var(--muted);
+  cursor: pointer;
+  user-select: none;
+  font-size: 11px;
+}
+.toggle.empty {
+  cursor: default;
+}
+.node-icon {
+  margin-right: 6px;
+  font-size: 13px;
+}
+.node-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  cursor: pointer;
+}
+.empty {
+  padding: 20px 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
 }
 .tip {
   margin-top: 8px;

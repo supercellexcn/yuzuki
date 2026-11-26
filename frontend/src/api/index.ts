@@ -30,6 +30,7 @@ import type {
   WallpaperKind,
   FsListResponse,
   FsDirNode,
+  FsNode,
   FileOpsResponse,
 } from './types'
 
@@ -387,6 +388,19 @@ export async function fsList(rj: string, rel = ''): Promise<FsListResponse> {
 export async function fsDirTree(rj: string): Promise<{ root_name: string; children: FsDirNode[] }> {
   const { data } = await http.get(`/admin/works/${rj}/fs/tree`)
   return data
+}
+
+/** 完整层级树（含文件、大小与修改时间）：文件操作弹窗一次拿到整棵树 */
+export async function fsFullTree(rj: string): Promise<{ root_name: string; children: FsNode[] }> {
+  const { data } = await http.get(`/admin/works/${rj}/fs/tree`, { params: { files: 1 } })
+  return data
+}
+
+/** 打包下载（文件 / 文件夹 / 多选）：浏览器无法直接下载文件夹，统一走 zip */
+export function fsZipUrl(rj: string, rels: string[]): string {
+  const q = new URLSearchParams()
+  for (const rel of rels) q.append('path', rel)
+  return authedUrl(`/api/admin/works/${rj}/fs/zip?${q.toString()}`)
 }
 
 export async function fsRename(rj: string, rel: string, name: string): Promise<{ ok: boolean; path: string }> {

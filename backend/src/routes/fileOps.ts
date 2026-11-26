@@ -4,6 +4,7 @@ import path from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { getDb } from '../db/connection.js'
 import { refreshWorkFiles } from '../services/workService.js'
+import { collectZipEntries, pipeZip } from '../services/zipStream.js'
 
 /**
  * 管理后台「文件操作」：以作品文件夹（RJxxxxx-声优 这级）为根，
@@ -193,13 +194,16 @@ fileOpsRouter.get('/works/:rj/fs', (req, res) => {
   }
 })
 
-// GET /api/admin/works/:rj/fs/tree —— 目录树（只含文件夹），供「移动到 / 复制到」选择目标
+// GET /api/admin/works/:rj/fs/tree?files=1 —— 目录树
+// 不带 files 时只含文件夹（给「移动到 / 复制到」选目标）；带 files=1 时含文件与大小 / 时间，
+// 供文件操作弹窗一次性拿到整棵树（层级展示，不再一级一级跳）。
 fileOpsRouter.get('/works/:rj/fs/tree', (req, res) => {
   const work = workOf(String(req.params.rj || '').toUpperCase())
   if (!work) return res.status(404).json({ error: 'work not found' })
   const root = work.folder_path
+  const withFiles = String(req.query.files || '') === '1'
   const walk = (dir: string, rel: string, depth: number): Array<Record<string, unknown>> => {
-    if (depth > 12) return []
+    if (depth > 16) return []
     let entries: fs.Dirent[]
     try {
       entries = fs.readdirSync(dir, { withFileTypes: true })
@@ -207,17 +211,89 @@ fileOpsRouter.get('/works/:rj/fs/tree', (req, res) => {
       return []
     }
     return entries
-      .filter((e) => e.isDirectory())
-      .sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN', { numeric: true }))
+      .filter((e) => (withFiles ? e.isDirectory() || e.isFile() : e.isDirectory()))
+      .sort((a, b) => {
+        if (a.isDirectory() !== b.isDirectory()) return a.isDirectory() ? -1 : 1
+        return a.name.localeCompare(b.name, 'zh-Hans-CN', { numeric: true })
+      })
       .map((e) => {
         const childRel = rel ? `${rel}/${e.name}` : e.name
-        return { name: e.name, rel: childRel, children: walk(path.join(dir, e.name), childRel, depth + 1) }
+        const full = path.join(dir, e.name)
+        if (e.isDirectory()) {
+          return { name: e.name, rel: childRel, type: 'dir', children: walk(full, childRel, depth + 1) }
+        }
+        let st: fs.Stats | null = null
+        try {
+          st = fs.statSync(full)
+        } catch {
+          st = null
+        }
+        return {
+          name: e.name,
+          rel: childRel,
+          type: 'file',
+          size: st?.size || 0,
+          mtime: st ? st.mtime.toISOString() : '',
+          children: [],
+        }
       })
   }
   try {
     res.json({ path: '', root_name: path.basename(root), children: walk(root, '', 0) })
   } catch (e) {
     res.status(500).json({ error: (e as Error).message })
+  }
+})
+
+// GET /api/admin/works/:rj/fs/zip?path=a&path=b —— 打包下载（文件 / 文件夹 / 多选都走这里）
+// 浏览器无法直接下载文件夹，只能用压缩包；store 模式边读边写，不引第三方依赖。
+fileOpsRouter.get('/works/:rj/fs/zip', async (req, res) => {
+  const work = workOf(String(req.params.rj || '').toUpperCase())
+  if (!work) return res.status(404).json({ error: 'work not found' })
+  const db = getDb()
+  const root = work.folder_path
+  const raw = req.query.path
+  const paths = (Array.isArray(raw) ? raw : raw == null ? [] : [raw])
+    .map((p) => normalizeRel(p))
+    .filter(Boolean)
+  try {
+    if (!paths.length) throw new BadRequest('请选择要下载的文件或文件夹')
+    if (paths.length > 200) throw new BadRequest('一次最多下载 200 项（可先下载文件夹）')
+
+    const absList: Array<{ rel: string; abs: string; size: number }> = []
+    for (const rel of paths) {
+      const abs = safeResolve(root, rel)
+      let st: fs.Stats
+      try {
+        st = fs.statSync(abs)
+      } catch {
+        throw new BadRequest(`路径不存在：${rel}`)
+      }
+      absList.push({ rel, abs, size: st.isFile() ? st.size : 0 })
+    }
+    const entries = collectZipEntries(root, paths)
+    if (!entries.length) throw new BadRequest('所选内容里没有可下载的文件')
+
+    for (const item of absList) {
+      writeLog(db, work, 'download', item.rel, '', item.size, true, `打包下载（${entries.length} 个文件）`)
+    }
+
+    const single = paths.length === 1
+    const base = single ? path.basename(absList[0].abs) : `${work.rj_code}-选中${paths.length}项`
+    const filename = `${base}.zip`
+    res.setHeader('Content-Type', 'application/zip')
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="download.zip"; filename*=UTF-8''${encodeURIComponent(filename)}`
+    )
+    await pipeZip(res, entries)
+  } catch (e) {
+    if (res.headersSent) {
+      res.destroy()
+      return
+    }
+    const code = e instanceof BadRequest ? 400 : 500
+    res.status(code).json({ error: (e as Error).message })
   }
 })
 
