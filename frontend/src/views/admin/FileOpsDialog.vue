@@ -699,6 +699,19 @@ async function downloadAll() {
   font-size: 12px;
   color: var(--muted);
 }
+/*
+ * 与文件操作主窗口保持一致：目标选择浮层不做放大 / 缩小动画。
+ * 显式关掉自身与目录树展开的过渡 —— el-tree 的展开用的是高度过渡，
+ * 浮层刚打开时整棵树从 0 撑开，看起来就像窗口在“长大 / 缩小”。
+ */
+.picker-overlay,
+.picker-panel {
+  animation: none;
+  transition: none;
+}
+.picker-tree :deep(.el-tree-node__children) {
+  transition: none !important;
+}
 .picker-overlay {
   position: fixed;
   inset: 0;
