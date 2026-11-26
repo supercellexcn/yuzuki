@@ -37,6 +37,7 @@
 - 面向用户的文案、注释、提交信息都用中文
 - 提交信息格式：`fix: ...` / `feat: ...` / `refactor: ...`
 - **每次改动完成后立即本地 commit**，不攒着
+- **反色要看「局部背景」**：直接压在壁纸上的容器（工具条 / 页头 / Tab 栏）用 `v-contrast`（`v-contrast.surface` 给自带面板底的容器，`v-contrast.top` 给 Tab 这种只看顶部 48px 的），它会按元素覆盖区域的像素算 `--panel-fg / --control-fg / --text / --muted`。**不要**再用「整张壁纸平均色」决定整站黑白，也不要为了看清文字去加面板/蒙版。
 - 作品可见性/隐藏相关查询必须带 `hiddenWorkExpr`（见 `services/hidden.ts`）
 - **反色是全局约定（按钮 + 表单控件）**：Element Plus 用的是浅色主题（只引 `index.css`，不引 dark 变量），所以：
   - 未指定 `type` 的 `el-button` 由 `App.vue` 统一覆盖成「透明底 + `--panel-fg` 浅色字 + 淡边框，悬停转主题色」；组件里**不要**再单独写按钮反色样式（如 `ghost-btn`），要强调色就显式写 `type="primary"` 等语义色，`link` / `text` 按钮不受影响。

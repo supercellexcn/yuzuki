@@ -1,6 +1,6 @@
 <template>
   <div class="player-view">
-    <div class="back">
+    <div class="back" v-contrast>
       <BackButton />
     </div>
 

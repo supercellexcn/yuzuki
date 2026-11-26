@@ -1,6 +1,6 @@
 <template>
   <div class="tags-admin">
-    <div class="toolbar">
+    <div class="toolbar" v-contrast>
       <el-radio-group v-model="filter" @change="onFilterChange">
         <el-radio-button value="all">全部</el-radio-button>
         <el-radio-button value="custom">自定义</el-radio-button>
@@ -30,7 +30,7 @@
       </el-button>
     </div>
 
-    <el-table :data="paged" v-loading="loading" row-key="id" class="table">
+    <el-table v-contrast.surface :data="paged" v-loading="loading" row-key="id" class="table">
       <el-table-column label="标签" prop="name" min-width="200" show-overflow-tooltip />
       <el-table-column label="类型" width="90">
         <template #default="{ row }">
@@ -66,7 +66,7 @@
     </el-table>
     <div v-if="!loading && !paged.length" class="empty">暂无标签</div>
 
-    <div class="pager">
+    <div class="pager" v-contrast>
       <el-pagination
         layout="total, prev, pager, next, sizes"
         :total="filtered.length"

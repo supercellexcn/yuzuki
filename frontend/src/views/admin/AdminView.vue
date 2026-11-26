@@ -1,11 +1,11 @@
 <template>
   <div class="admin">
-    <div class="head">
+    <div class="head" v-contrast>
       <h2 class="page-title">管理功能</h2>
       <span class="hint">隐藏的作品 / 系列 / 社团 / 声优 / 标签，不会再在媒体库、搜索、播放历史中出现。</span>
     </div>
 
-    <el-tabs v-model="tab" class="tabs">
+    <el-tabs v-model="tab" class="tabs" v-contrast.top>
       <el-tab-pane label="作品管理" name="works">
         <WorksAdmin v-if="tab === 'works'" />
       </el-tab-pane>
@@ -50,15 +50,6 @@ watch(isMobile, (m) => {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  /*
-   * 管理页整块铺一层面板：标题 / Tab / 筛选栏 / 分页原本直接压在壁纸上，
-   * 用浅色壁纸时「透明底 + 浅色字」的按钮和控件就会白成一片（连按钮都看不见）。
-   * 铺一层面板后这些内容都落在已知底色上，--panel-fg / --control-fg 才成立。
-   */
-  background: var(--panel);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 16px;
-  padding: 16px 18px 18px;
 }
 .head {
   display: flex;
@@ -107,7 +98,8 @@ watch(isMobile, (m) => {
 }
 .tabs :deep(.el-tabs__item:hover) {
   color: var(--panel-fg);
-  background: rgba(255, 255, 255, 0.08);
+  /* 中性叠加色：浅色壁纸与深色壁纸上都能看出悬停 */
+  background: rgba(127, 127, 127, 0.18);
 }
 .tabs :deep(.el-tabs__item.is-active) {
   color: var(--accent);

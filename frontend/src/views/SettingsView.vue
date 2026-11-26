@@ -1,6 +1,6 @@
 <template>
   <div class="settings" @focusout="onSettingsFocusOut" @mouseleave.capture="onSettingsMouseLeave">
-    <div class="settings-head">
+    <div class="settings-head" v-contrast>
       <h2>应用设置</h2>
       <button
         type="button"
@@ -35,7 +35,7 @@
           v-show="!isMobile || activeSection === 'media'"
           class="settings-section span-2"
         >
-          <div class="card">
+          <div class="card" v-contrast.surface>
             <div class="card-head">
               <div class="card-title">媒体库与扫描</div>
               <div class="card-desc">源路径、扫描范围与并发；扫描任务状态就地显示在本卡底部。</div>
@@ -141,7 +141,7 @@
           v-show="!isMobile || activeSection === 'fetch'"
           class="settings-section"
         >
-          <div class="card">
+          <div class="card" v-contrast.surface>
             <div class="card-head">
               <div class="card-title">抓取与封面</div>
               <div class="card-desc">网络代理、DLsite 页面模板、封面缓存目录与默认封面。</div>
@@ -249,7 +249,7 @@
           v-show="!isMobile || activeSection === 'browse'"
           class="settings-section"
         >
-          <div class="card">
+          <div class="card" v-contrast.surface>
             <div class="card-head">
               <div class="card-title">浏览与播放</div>
               <div class="card-desc">分页数量、快进步长与作品卡片密度。</div>
@@ -312,7 +312,7 @@
           v-show="!isMobile || activeSection === 'theme'"
           class="settings-section span-2"
         >
-          <div class="card">
+          <div class="card" v-contrast.surface>
             <div class="card-head">
               <div class="card-title">外观 · 配色</div>
               <div class="card-desc">
@@ -358,7 +358,7 @@
           v-show="!isMobile || activeSection === 'material'"
           class="settings-section span-2"
         >
-          <div class="card">
+          <div class="card" v-contrast.surface>
             <div class="card-head">
               <div class="card-title">外观 · 材质与动效</div>
               <div class="card-desc">
@@ -550,7 +550,7 @@
           v-show="!isMobile || activeSection === 'recommend'"
           class="settings-section"
         >
-          <div class="card">
+          <div class="card" v-contrast.surface>
             <div class="card-head">
               <div class="card-title">相关推荐</div>
               <div class="card-desc">作品详情页的相关作品推荐，可手动触发重新计算。</div>
@@ -615,7 +615,7 @@
           v-show="!isMobile || activeSection === 'maintain'"
           class="settings-section"
         >
-          <div class="card danger-card">
+          <div class="card danger-card" v-contrast.surface>
             <div class="card-head">
               <div class="card-title">维护</div>
               <div class="card-desc">

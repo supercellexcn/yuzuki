@@ -1,6 +1,6 @@
 <template>
   <div class="favorites">
-    <div class="toolbar">
+    <div class="toolbar" v-contrast>
       <h2 class="page-title">我的收藏</h2>
       <el-tabs v-model="activeTab" class="tabs">
         <el-tab-pane label="作品" name="work" />

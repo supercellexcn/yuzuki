@@ -1,7 +1,7 @@
 <template>
   <div class="library">
     <!-- 已选条件：搜索 / 排序控件已搬到顶栏，作品数量放进搜索框占位符 -->
-    <div v-if="store.hasFilter" class="status-row">
+    <div v-if="store.hasFilter" class="status-row" v-contrast>
       <div class="active-conds">
         <el-tag v-if="store.q" ref="searchTagRef" closable @close="store.setQuery('')">搜索: {{ store.q }}</el-tag>
         <el-tag

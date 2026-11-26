@@ -437,7 +437,7 @@ html.has-acrylic .el-table {
 .el-button:not(.el-button--primary):not(.el-button--success):not(.el-button--warning):not(.el-button--danger):not(.el-button--info):not(.is-link):not(.is-text) {
   --el-button-bg-color: transparent;
   --el-button-text-color: var(--panel-fg);
-  --el-button-border-color: rgba(255, 255, 255, 0.2);
+  --el-button-border-color: var(--panel-line, rgba(255, 255, 255, 0.2));
   --el-button-hover-bg-color: rgba(255, 255, 255, 0.08);
   --el-button-hover-text-color: var(--accent);
   --el-button-hover-border-color: var(--accent);
@@ -446,7 +446,7 @@ html.has-acrylic .el-table {
   --el-button-active-border-color: var(--accent);
   --el-button-disabled-bg-color: transparent;
   --el-button-disabled-text-color: rgba(255, 255, 255, 0.32);
-  --el-button-disabled-border-color: rgba(255, 255, 255, 0.1);
+  --el-button-disabled-border-color: var(--panel-line, rgba(255, 255, 255, 0.1));
 }
 /*
  * 表单控件文字反色（同样是项目级约定）：EP 浅色主题给控件的是深灰文字，

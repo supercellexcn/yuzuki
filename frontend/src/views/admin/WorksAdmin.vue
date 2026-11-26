@@ -1,7 +1,7 @@
 <template>
   <div class="works-admin">
     <!-- 筛选栏 -->
-    <div class="filters">
+    <div class="filters" v-contrast>
       <el-input
         v-model="filters.q"
         placeholder="搜索 RJ / 标题"
@@ -47,7 +47,7 @@
     </div>
 
     <!-- 表格 -->
-    <el-table :data="items" v-loading="loading" size="default" row-key="id" class="table" @sort-change="onSortChange">
+    <el-table v-contrast.surface :data="items" v-loading="loading" size="default" row-key="id" class="table" @sort-change="onSortChange">
       <el-table-column label="封面" width="64">
         <template #default="{ row }">
           <img
@@ -142,7 +142,7 @@
     </el-table>
 
     <!-- 分页：默认每页 20 条 -->
-    <div class="pager">
+    <div class="pager" v-contrast>
       <el-pagination
         layout="total, prev, pager, next, sizes"
         :total="total"
