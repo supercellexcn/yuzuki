@@ -1,0 +1,437 @@
+import { Router } from 'express'
+import fs from 'node:fs'
+import path from 'node:path'
+import type { DatabaseSync } from 'node:sqlite'
+import { getDb } from '../db/connection.js'
+import { refreshWorkFiles } from '../services/workService.js'
+
+/**
+ * 管理后台「文件操作」：以作品文件夹（RJxxxxx-声优 这级）为根，
+ * 支持浏览、改名、移动、复制、下载，并把每次操作写进 file_ops 日志。
+ *
+ * 所有入参的相对路径都相对作品根目录，用 "/" 分隔；'' 表示根目录本身。
+ * 任何解析结果都必须落在根目录之内（逻辑 + realpath 双重校验）。
+ */
+export const fileOpsRouter = Router()
+
+const OPS = new Set(['rename', 'move', 'copy', 'download'])
+
+const OP_LABELS: Record<string, string> = {
+  rename: '改名',
+  move: '移动',
+  copy: '复制',
+  download: '下载',
+}
+
+interface WorkRow {
+  id: number
+  rj_code: string
+  folder_path: string
+}
+
+class BadRequest extends Error {}
+
+function workOf(rj: string): WorkRow | undefined {
+  const db = getDb()
+  return db.prepare('SELECT id, rj_code, folder_path FROM works WHERE rj_code = ?').get(rj) as WorkRow | undefined
+}
+
+/** 相对路径规范化：统一分隔符、去首尾斜杠；'' 代表根目录。 */
+function normalizeRel(v: unknown): string {
+  return String(v ?? '')
+    .replace(/\\/g, '/')
+    .replace(/^\/+|\/+$/g, '')
+}
+
+function toAbsRel(rel: string): string {
+  return rel ? rel.split('/').filter(Boolean).map((s) => s).join(path.sep) : ''
+}
+
+/**
+ * 解析相对路径为绝对路径，并确认没有越出作品根目录。
+ * realpath 校验能挡住「根目录内的符号链接指向外部」的情况。
+ */
+function safeResolve(root: string, rel: string): string {
+  const rootAbs = path.resolve(root)
+  const abs = path.resolve(rootAbs, toAbsRel(rel))
+  const inner = path.relative(rootAbs, abs)
+  if (inner.startsWith('..') || path.isAbsolute(inner)) throw new BadRequest('路径越界')
+
+  let realRoot: string
+  try {
+    realRoot = fs.realpathSync(rootAbs)
+  } catch {
+    throw new BadRequest('作品文件夹不存在（可能已被移动或删除）')
+  }
+  // 已存在的路径校验自身，不存在的（改名 / 复制目标）校验父目录
+  let realTarget = ''
+  try {
+    realTarget = fs.realpathSync(abs)
+  } catch {
+    try {
+      realTarget = path.join(fs.realpathSync(path.dirname(abs)), path.basename(abs))
+    } catch {
+      throw new BadRequest('目标目录不存在')
+    }
+  }
+  const r = path.relative(realRoot, realTarget)
+  if (r.startsWith('..') || path.isAbsolute(r)) throw new BadRequest('路径越界')
+  return abs
+}
+
+const ILLEGAL_NAME = /[\\/:*?"<>|\u0000-\u001f]/
+
+/** 校验新名字：不能带路径分隔符、非法字符，也不能是 . / .. */
+function sanitizeName(v: unknown): string {
+  const name = String(v ?? '').trim()
+  if (!name) throw new BadRequest('名称不能为空')
+  if (name === '.' || name === '..') throw new BadRequest('名称非法')
+  if (ILLEGAL_NAME.test(name)) throw new BadRequest('名称不能包含 \\ / : * ? " < > | 等字符')
+  if (/[. ]$/.test(name)) throw new BadRequest('名称不能以空格或点结尾')
+  if (name.length > 180) throw new BadRequest('名称过长')
+  return name
+}
+
+/** 批量改名 / 复制时避免重名：demo → demo (2) → demo (3) */
+function uniquePath(dirAbs: string, name: string): string {
+  const ext = path.extname(name)
+  const base = ext ? name.slice(0, -ext.length) : name
+  let candidate = path.join(dirAbs, name)
+  let i = 2
+  while (fs.existsSync(candidate)) {
+    candidate = path.join(dirAbs, `${base} (${i})${ext}`)
+    i += 1
+    if (i > 999) throw new BadRequest('同名文件过多')
+  }
+  return candidate
+}
+
+function dirSize(abs: string): number {
+  let total = 0
+  const walk = (dir: string) => {
+    let entries: fs.Dirent[]
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true })
+    } catch {
+      return
+    }
+    for (const e of entries) {
+      const full = path.join(dir, e.name)
+      if (e.isDirectory()) walk(full)
+      else {
+        try {
+          total += fs.statSync(full).size
+        } catch {
+          /* 忽略读不到的文件 */
+        }
+      }
+    }
+  }
+  walk(abs)
+  return total
+}
+
+function writeLog(
+  db: DatabaseSync,
+  work: WorkRow,
+  op: string,
+  srcRel: string,
+  dstRel: string,
+  size: number,
+  ok: boolean,
+  message = ''
+): void {
+  if (!OPS.has(op)) return
+  db.prepare(
+    'INSERT INTO file_ops (work_id, rj_code, op, src_rel, dst_rel, size, ok, message) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+  ).run(work.id, work.rj_code, op, srcRel, dstRel, size, ok ? 1 : 0, message)
+}
+
+// GET /api/admin/works/:rj/fs?path= —— 列目录
+fileOpsRouter.get('/works/:rj/fs', (req, res) => {
+  const work = workOf(String(req.params.rj || '').toUpperCase())
+  if (!work) return res.status(404).json({ error: 'work not found' })
+  try {
+    const root = work.folder_path
+    const rel = normalizeRel(req.query.path)
+    const abs = safeResolve(root, rel)
+    let stat: fs.Stats
+    try {
+      stat = fs.statSync(abs)
+    } catch {
+      throw new BadRequest('目录不存在')
+    }
+    if (!stat.isDirectory()) throw new BadRequest('不是目录')
+
+    const entries = fs
+      .readdirSync(abs, { withFileTypes: true })
+      .map((e) => {
+        const full = path.join(abs, e.name)
+        let st: fs.Stats | null = null
+        try {
+          st = fs.statSync(full)
+        } catch {
+          st = null
+        }
+        return {
+          name: e.name,
+          rel: rel ? `${rel}/${e.name}` : e.name,
+          type: e.isDirectory() ? 'dir' : 'file',
+          size: e.isDirectory() ? 0 : st?.size || 0,
+          mtime: st ? st.mtime.toISOString() : '',
+        }
+      })
+      .sort((a, b) => {
+        if (a.type !== b.type) return a.type === 'dir' ? -1 : 1
+        return a.name.localeCompare(b.name, 'zh-Hans-CN', { numeric: true })
+      })
+
+    res.json({ path: rel, root_name: path.basename(root), entries })
+  } catch (e) {
+    const code = e instanceof BadRequest ? 400 : 500
+    res.status(code).json({ error: (e as Error).message })
+  }
+})
+
+// GET /api/admin/works/:rj/fs/tree —— 目录树（只含文件夹），供「移动到 / 复制到」选择目标
+fileOpsRouter.get('/works/:rj/fs/tree', (req, res) => {
+  const work = workOf(String(req.params.rj || '').toUpperCase())
+  if (!work) return res.status(404).json({ error: 'work not found' })
+  const root = work.folder_path
+  const walk = (dir: string, rel: string, depth: number): Array<Record<string, unknown>> => {
+    if (depth > 12) return []
+    let entries: fs.Dirent[]
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true })
+    } catch {
+      return []
+    }
+    return entries
+      .filter((e) => e.isDirectory())
+      .sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN', { numeric: true }))
+      .map((e) => {
+        const childRel = rel ? `${rel}/${e.name}` : e.name
+        return { name: e.name, rel: childRel, children: walk(path.join(dir, e.name), childRel, depth + 1) }
+      })
+  }
+  try {
+    res.json({ path: '', root_name: path.basename(root), children: walk(root, '', 0) })
+  } catch (e) {
+    res.status(500).json({ error: (e as Error).message })
+  }
+})
+
+// POST /api/admin/works/:rj/fs/rename —— { path, name }，path='' 表示改作品文件夹本身
+fileOpsRouter.post('/works/:rj/fs/rename', (req, res) => {
+  const work = workOf(String(req.params.rj || '').toUpperCase())
+  if (!work) return res.status(404).json({ error: 'work not found' })
+  const db = getDb()
+  const root = work.folder_path
+  const rel = normalizeRel(req.body?.path)
+  const log = (ok: boolean, message = '', size = 0) =>
+    writeLog(db, work, 'rename', rel, rel, size, ok, message)
+  try {
+    const name = sanitizeName(req.body?.name)
+    if (!rel) {
+      const oldAbs = path.resolve(root)
+      if (!fs.existsSync(oldAbs)) throw new BadRequest('作品文件夹不存在')
+      const newAbs = path.join(path.dirname(oldAbs), name)
+      if (newAbs === oldAbs) return res.json({ ok: true, path: '', root_name: name })
+      if (fs.existsSync(newAbs)) return res.status(409).json({ error: '同级已存在同名文件夹' })
+      fs.renameSync(oldAbs, newAbs)
+      db.prepare("UPDATE works SET folder_path = ?, folder_sig = '', updated_at = ? WHERE id = ?").run(
+        newAbs,
+        new Date().toISOString(),
+        work.id
+      )
+      refreshWorkFiles(db, work.id, newAbs)
+      log(true, `${path.basename(oldAbs)} → ${name}`)
+      return res.json({ ok: true, path: '', root_name: name })
+    }
+
+    const abs = safeResolve(root, rel)
+    if (!fs.existsSync(abs)) throw new BadRequest('文件或文件夹不存在')
+    const newAbs = path.join(path.dirname(abs), name)
+    if (newAbs === abs) return res.json({ ok: true, path: rel })
+    if (fs.existsSync(newAbs)) return res.status(409).json({ error: '同级已存在同名项' })
+    const size = fs.statSync(abs).isFile() ? fs.statSync(abs).size : 0
+    fs.renameSync(abs, newAbs)
+    refreshWorkFiles(db, work.id, root)
+    const parent = rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : ''
+    const newRel = parent ? `${parent}/${name}` : name
+    log(true, `${rel} → ${newRel}`, size)
+    res.json({ ok: true, path: newRel })
+  } catch (e) {
+    const code = e instanceof BadRequest ? 400 : 500
+    if (code === 500) log(false, (e as Error).message)
+    res.status(code).json({ error: (e as Error).message })
+  }
+})
+
+// POST /api/admin/works/:rj/fs/move —— { path, target }，target 为目标文件夹（相对根）
+fileOpsRouter.post('/works/:rj/fs/move', (req, res) => {
+  const work = workOf(String(req.params.rj || '').toUpperCase())
+  if (!work) return res.status(404).json({ error: 'work not found' })
+  const db = getDb()
+  const root = work.folder_path
+  const rel = normalizeRel(req.body?.path)
+  const target = normalizeRel(req.body?.target)
+  const log = (dst: string, size: number, ok: boolean, message = '') =>
+    writeLog(db, work, 'move', rel, dst, size, ok, message)
+  try {
+    if (!rel) throw new BadRequest('作品文件夹本身不能移动')
+    const srcAbs = safeResolve(root, rel)
+    const targetAbs = safeResolve(root, target)
+    if (!fs.existsSync(srcAbs)) throw new BadRequest('源文件不存在')
+    if (!fs.existsSync(targetAbs) || !fs.statSync(targetAbs).isDirectory()) throw new BadRequest('目标不是文件夹')
+    // 不能把文件夹移动到自己或自己的子目录里
+    const inside = path.relative(srcAbs, targetAbs)
+    if (!inside.startsWith('..') && !path.isAbsolute(inside)) throw new BadRequest('不能移动到自身或子目录内')
+
+    const destAbs = path.join(targetAbs, path.basename(srcAbs))
+    if (destAbs === srcAbs) return res.json({ ok: true, path: rel })
+    if (fs.existsSync(destAbs)) return res.status(409).json({ error: '目标文件夹内已存在同名项' })
+
+    const st = fs.statSync(srcAbs)
+    const size = st.isFile() ? st.size : 0
+    fs.renameSync(srcAbs, destAbs)
+    refreshWorkFiles(db, work.id, root)
+    const dstRel = target ? `${target}/${path.basename(srcAbs)}` : path.basename(srcAbs)
+    log(dstRel, size, true)
+    res.json({ ok: true, path: dstRel })
+  } catch (e) {
+    const code = e instanceof BadRequest ? 400 : 500
+    if (code === 500) log(target, 0, false, (e as Error).message)
+    res.status(code).json({ error: (e as Error).message })
+  }
+})
+
+// POST /api/admin/works/:rj/fs/copy —— { path, target }，重名时自动加 (2)(3)
+fileOpsRouter.post('/works/:rj/fs/copy', (req, res) => {
+  const work = workOf(String(req.params.rj || '').toUpperCase())
+  if (!work) return res.status(404).json({ error: 'work not found' })
+  const db = getDb()
+  const root = work.folder_path
+  const rel = normalizeRel(req.body?.path)
+  const target = normalizeRel(req.body?.target)
+  const log = (dst: string, size: number, ok: boolean, message = '') =>
+    writeLog(db, work, 'copy', rel, dst, size, ok, message)
+  try {
+    if (!rel) throw new BadRequest('作品文件夹本身不能复制')
+    const srcAbs = safeResolve(root, rel)
+    const targetAbs = safeResolve(root, target)
+    if (!fs.existsSync(srcAbs)) throw new BadRequest('源文件不存在')
+    if (!fs.existsSync(targetAbs) || !fs.statSync(targetAbs).isDirectory()) throw new BadRequest('目标不是文件夹')
+    const inside = path.relative(srcAbs, targetAbs)
+    if (!inside.startsWith('..') && !path.isAbsolute(inside)) throw new BadRequest('不能复制到自身或子目录内')
+
+    const st = fs.statSync(srcAbs)
+    const destAbs = uniquePath(targetAbs, path.basename(srcAbs))
+    const size = st.isFile() ? st.size : dirSize(srcAbs)
+    fs.cpSync(srcAbs, destAbs, { recursive: true, preserveTimestamps: true, force: false, errorOnExist: true })
+    refreshWorkFiles(db, work.id, root)
+    const dstRel = target ? `${target}/${path.basename(destAbs)}` : path.basename(destAbs)
+    log(dstRel, size, true)
+    res.json({ ok: true, path: dstRel })
+  } catch (e) {
+    const code = e instanceof BadRequest ? 400 : 500
+    if (code === 500) log(target, 0, false, (e as Error).message)
+    res.status(code).json({ error: (e as Error).message })
+  }
+})
+
+// GET /api/admin/works/:rj/fs/download?path= —— 单文件下载（不打包）
+fileOpsRouter.get('/works/:rj/fs/download', (req, res) => {
+  const work = workOf(String(req.params.rj || '').toUpperCase())
+  if (!work) return res.status(404).json({ error: 'work not found' })
+  const db = getDb()
+  const rel = normalizeRel(req.query.path)
+  try {
+    if (!rel) throw new BadRequest('请选择要下载的文件')
+    const abs = safeResolve(work.folder_path, rel)
+    const st = fs.statSync(abs)
+    if (!st.isFile()) throw new BadRequest('只能下载文件，文件夹请逐个下载')
+    const filename = path.basename(abs)
+    writeLog(db, work, 'download', rel, '', st.size, true)
+    res.setHeader('Content-Type', 'application/octet-stream')
+    res.setHeader('Content-Length', String(st.size))
+    // filename* 用 RFC 5987 编码，中文名不会乱码
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${filename.replace(/[^\x20-\x7e]/g, '_').replace(/"/g, '')}"; filename*=UTF-8''${encodeURIComponent(filename)}`
+    )
+    const stream = fs.createReadStream(abs)
+    stream.on('error', () => {
+      if (!res.headersSent) res.status(500).end()
+      else res.destroy()
+    })
+    res.on('close', () => stream.destroy())
+    stream.pipe(res)
+  } catch (e) {
+    const code = e instanceof BadRequest ? 400 : 500
+    if (code === 500) writeLog(db, work, 'download', rel, '', 0, false, (e as Error).message)
+    res.status(code).json({ error: (e as Error).message })
+  }
+})
+
+// GET /api/admin/works/:rj/fs/logs?limit= —— 操作日志
+fileOpsRouter.get('/works/:rj/fs/logs', (req, res) => {
+  const work = workOf(String(req.params.rj || '').toUpperCase())
+  if (!work) return res.status(404).json({ error: 'work not found' })
+  const limit = Math.max(1, Math.min(1000, Number(req.query.limit) || 200))
+  const rows = getDb()
+    .prepare(
+      'SELECT id, op, src_rel, dst_rel, size, ok, message, created_at FROM file_ops WHERE work_id = ? ORDER BY id DESC LIMIT ?'
+    )
+    .all(work.id, limit) as Array<Record<string, unknown>>
+  res.json(
+    rows.map((r) => ({
+      id: Number(r.id),
+      op: String(r.op),
+      src_rel: String(r.src_rel || ''),
+      dst_rel: String(r.dst_rel || ''),
+      size: Number(r.size || 0),
+      ok: Number(r.ok) === 1,
+      message: String(r.message || ''),
+      created_at: String(r.created_at || ''),
+    }))
+  )
+})
+
+// GET /api/admin/works/:rj/fs/logs/export —— 导出该作品的操作日志（CSV，Excel 可直接打开）
+fileOpsRouter.get('/works/:rj/fs/logs/export', (req, res) => {
+  const work = workOf(String(req.params.rj || '').toUpperCase())
+  if (!work) return res.status(404).json({ error: 'work not found' })
+  const rows = getDb()
+    .prepare(
+      'SELECT op, src_rel, dst_rel, size, ok, message, created_at FROM file_ops WHERE work_id = ? ORDER BY id ASC'
+    )
+    .all(work.id) as Array<Record<string, unknown>>
+
+  const cell = (v: unknown): string => {
+    const s = String(v ?? '')
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+  }
+  const lines = [['时间', '操作', '源路径', '目标路径', '大小(字节)', '结果', '说明'].join(',')]
+  for (const r of rows) {
+    lines.push(
+      [
+        cell(r.created_at),
+        cell(OP_LABELS[String(r.op)] || r.op),
+        cell(r.src_rel),
+        cell(r.dst_rel),
+        cell(r.size),
+        cell(Number(r.ok) === 1 ? '成功' : '失败'),
+        cell(r.message),
+      ].join(',')
+    )
+  }
+  const csv = '\ufeff' + lines.join('\r\n')
+  const filename = `${work.rj_code}-文件操作日志.csv`
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8')
+  res.setHeader(
+    'Content-Disposition',
+    `attachment; filename="file_ops.csv"; filename*=UTF-8''${encodeURIComponent(filename)}`
+  )
+  res.send(csv)
+})

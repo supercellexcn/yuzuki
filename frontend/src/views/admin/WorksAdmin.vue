@@ -78,12 +78,22 @@
           <div v-else class="no-cover">{{ row.rj_code }}</div>
         </template>
       </el-table-column>
-      <el-table-column label="RJ" prop="rj_code" width="120" />
-      <el-table-column label="标题" prop="title" min-width="220" show-overflow-tooltip />
-      <el-table-column label="社团" prop="circle" width="130" show-overflow-tooltip />
-      <el-table-column label="系列" prop="series" width="130" show-overflow-tooltip />
-      <el-table-column label="声优" min-width="150">
-        <template #default="{ row }">{{ row.actors.slice(0, 3).join('、') }}</template>
+      <el-table-column label="文件夹" min-width="220" show-overflow-tooltip>
+        <template #default="{ row }">{{ folderName(row.folder_path) }}</template>
+      </el-table-column>
+      <el-table-column label="RJ" prop="rj_code" width="110" />
+      <el-table-column label="简中 RJ" width="112">
+        <template #default="{ row }">{{ row.rj_zh_hans || '—' }}</template>
+      </el-table-column>
+      <el-table-column label="繁中 RJ" width="112">
+        <template #default="{ row }">{{ row.rj_zh_hant || '—' }}</template>
+      </el-table-column>
+      <el-table-column label="标题" prop="title" min-width="200" show-overflow-tooltip />
+      <el-table-column label="路径" min-width="240" show-overflow-tooltip>
+        <template #default="{ row }"><span class="path-cell">{{ row.folder_path }}</span></template>
+      </el-table-column>
+      <el-table-column label="大小" width="100" align="right">
+        <template #default="{ row }">{{ formatSize(row.total_size) }}</template>
       </el-table-column>
       <el-table-column label="标签" min-width="160">
         <template #default="{ row }">
@@ -96,14 +106,6 @@
           >
             {{ t.name }}
           </el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column label="评分 / 评论 / 价格" width="140">
-        <template #default="{ row }">
-          <div class="stats-line">
-            {{ row.rating == null && row.rating_count == null ? '—' : `${row.rating ?? 0} 分（${row.rating_count ?? 0}）` }}
-          </div>
-          <div class="stats-line">{{ priceText(row.price) }}</div>
         </template>
       </el-table-column>
       <el-table-column label="信息缺失" width="170">
@@ -145,8 +147,9 @@
           <el-tag v-else size="small" type="success">正常</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="280" fixed="right">
+      <el-table-column label="操作" width="400" fixed="right">
         <template #default="{ row }">
+          <el-button size="small" type="primary" plain @click="openFs(row)">文件操作</el-button>
           <el-button size="small" @click="openCover(row)">修改封面</el-button>
           <el-button size="small" @click="openTags(row)">标签</el-button>
           <el-button size="small" :loading="syncingRj === row.rj_code" @click="syncWork(row)">同步</el-button>
@@ -172,6 +175,7 @@
 
     <CoverDialog v-model="coverVisible" :rj="coverRj" @changed="onDialogChanged" />
     <TagEditDialog v-model="tagVisible" :work="tagWork" @changed="onDialogChanged" />
+    <FileOpsDialog v-model="fsVisible" :rj="fsRj" @changed="onDialogChanged" />
   </div>
 </template>
 
@@ -202,6 +206,7 @@ import { useLibraryStore } from '../../stores/library'
 import { useAdminPageSize } from '../../composables/useAdminPageSize'
 import CoverDialog from './CoverDialog.vue'
 import TagEditDialog from './TagEditDialog.vue'
+import FileOpsDialog from './FileOpsDialog.vue'
 
 const lib = useLibraryStore()
 const { pageSize, setPageSize, ensureLoaded } = useAdminPageSize('works')
@@ -223,11 +228,28 @@ const coverRj = ref('')
 const tagVisible = ref(false)
 const tagWork = ref<AdminWork | null>(null)
 const syncingRj = ref('')
+const fsVisible = ref(false)
+const fsRj = ref('')
 
-/** 价格展示：null = 没抓到，0 = 免费 */
-function priceText(v: number | null): string {
-  if (v == null) return '价格未知'
-  return v === 0 ? '免费' : `¥${v.toLocaleString()}`
+/** 文件夹名：取 folder_path 的最后一段（兼容 / 与 \ 两种分隔符）。 */
+function folderName(p: string): string {
+  if (!p) return '—'
+  const parts = p.split(/[\\/]/).filter(Boolean)
+  return parts.length ? parts[parts.length - 1] : p
+}
+
+/** 文件总大小（字节）→ 人类可读。 */
+function formatSize(v: number | undefined): string {
+  const n = Number(v || 0)
+  if (!n) return '0 B'
+  const units = ['B', 'KB', 'MB', 'GB', 'TB']
+  let x = n
+  let i = 0
+  while (x >= 1024 && i < units.length - 1) {
+    x /= 1024
+    i += 1
+  }
+  return `${x >= 100 || i === 0 ? Math.round(x) : x.toFixed(1)} ${units[i]}`
 }
 
 function fieldLabel(f: MissingField): string {
@@ -356,6 +378,10 @@ function openTags(row: AdminWork) {
   tagWork.value = row
   tagVisible.value = true
 }
+function openFs(row: AdminWork) {
+  fsRj.value = row.rj_code
+  fsVisible.value = true
+}
 
 async function toggleHidden(row: AdminWork) {
   const next = !row.hidden
@@ -448,10 +474,9 @@ onMounted(async () => {
   display: flex;
   justify-content: flex-end;
 }
-.stats-line {
+.path-cell {
   font-size: 12px;
   color: var(--muted);
-  line-height: 18px;
 }
 .missing-tag {
   margin: 0 4px 4px 0;

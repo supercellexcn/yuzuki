@@ -100,6 +100,24 @@ CREATE TABLE IF NOT EXISTS files (
   sort_order INTEGER NOT NULL DEFAULT 0
 );
 
+/**
+ * 管理后台「文件操作」日志：改名 / 移动 / 复制 / 下载都会留痕，可在弹窗内查看并导出 CSV。
+ * src_rel / dst_rel 都是相对作品文件夹（RJxxxxx-声优）的路径，'' 表示作品根目录本身。
+ */
+CREATE TABLE IF NOT EXISTS file_ops (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  work_id INTEGER NOT NULL DEFAULT 0,
+  rj_code TEXT NOT NULL DEFAULT '',
+  op TEXT NOT NULL,
+  src_rel TEXT NOT NULL DEFAULT '',
+  dst_rel TEXT NOT NULL DEFAULT '',
+  size INTEGER NOT NULL DEFAULT 0,
+  ok INTEGER NOT NULL DEFAULT 1,
+  message TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_file_ops_work ON file_ops(work_id, id DESC);
+
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL

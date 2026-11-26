@@ -28,6 +28,9 @@ import type {
   AdminTagFilter,
   HiddenType,
   WallpaperKind,
+  FsListResponse,
+  FsDirNode,
+  FileOpLog,
 } from './types'
 
 const TOKEN_KEY = 'yuzuki_token'
@@ -373,6 +376,45 @@ export async function addWorkTag(rj: string, name: string): Promise<{ ok: boolea
 export async function removeWorkTag(rj: string, name: string, category: string): Promise<{ ok: boolean }> {
   const { data } = await http.delete(`/admin/works/${rj}/tags`, { params: { name, category } })
   return data
+}
+
+// ---- 文件操作（作品文件夹内） ----
+export async function fsList(rj: string, rel = ''): Promise<FsListResponse> {
+  const { data } = await http.get(`/admin/works/${rj}/fs`, { params: { path: rel } })
+  return data
+}
+
+export async function fsDirTree(rj: string): Promise<{ root_name: string; children: FsDirNode[] }> {
+  const { data } = await http.get(`/admin/works/${rj}/fs/tree`)
+  return data
+}
+
+export async function fsRename(rj: string, rel: string, name: string): Promise<{ ok: boolean; path: string }> {
+  const { data } = await http.post(`/admin/works/${rj}/fs/rename`, { path: rel, name })
+  return data
+}
+
+export async function fsMove(rj: string, rel: string, target: string): Promise<{ ok: boolean; path: string }> {
+  const { data } = await http.post(`/admin/works/${rj}/fs/move`, { path: rel, target })
+  return data
+}
+
+export async function fsCopy(rj: string, rel: string, target: string): Promise<{ ok: boolean; path: string }> {
+  const { data } = await http.post(`/admin/works/${rj}/fs/copy`, { path: rel, target })
+  return data
+}
+
+export function fsDownloadUrl(rj: string, rel: string): string {
+  return authedUrl(`/api/admin/works/${rj}/fs/download?path=${encodeURIComponent(rel)}`)
+}
+
+export async function fsLogs(rj: string, limit = 200): Promise<FileOpLog[]> {
+  const { data } = await http.get(`/admin/works/${rj}/fs/logs`, { params: { limit } })
+  return data
+}
+
+export function fsLogsExportUrl(rj: string): string {
+  return authedUrl(`/api/admin/works/${rj}/fs/logs/export`)
 }
 
 export async function getAdminSeries(): Promise<AdminSeries[]> {

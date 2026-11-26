@@ -187,7 +187,7 @@ export async function upsertWorkFolder(
   const sig = folderSignature(folder)
   if (!sig || sig !== String(work.folder_sig || '')) {
     onStage?.('扫描文件')
-    scanWorkFiles(db, work.id, folder)
+    refreshWorkFiles(db, work.id, folder)
     db.prepare('UPDATE works SET folder_sig = ? WHERE id = ?').run(sig, work.id)
   }
   markScanResult(db, work.id, outcome)
@@ -808,7 +808,11 @@ export function restoreWorkCover(db: DatabaseSync, rj: string, workId: number): 
   ).run(row?.original_cover_path || '', new Date().toISOString(), workId)
 }
 
-function scanWorkFiles(db: DatabaseSync, workId: number, folder: string): void {
+/**
+ * 重建单个作品的 files 表（只读磁盘目录树，不联网）。
+ * 文件操作（改名 / 移动 / 复制）后调用，让库内文件列表与磁盘一致。
+ */
+export function refreshWorkFiles(db: DatabaseSync, workId: number, folder: string): void {
   const files = collectTree(folder)
   const old = db
     .prepare('SELECT rel_path, is_dir, size FROM files WHERE work_id = ? ORDER BY sort_order')

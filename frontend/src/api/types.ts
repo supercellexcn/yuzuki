@@ -299,6 +299,12 @@ export interface AdminWork extends Work {
   cover_modified: boolean
   /** 缺失的信息项（评分 / 评论数 / 销量为 0 属正常，不计入缺失） */
   missing: MissingField[]
+  /** 作品文件夹内所有文件的总字节数（不含目录条目） */
+  total_size: number
+  /** 简中翻译版 RJ 号（没有则空） */
+  rj_zh_hans: string
+  /** 繁中翻译版 RJ 号（没有则空） */
+  rj_zh_hant: string
   /** 上次抓取时 DLsite 的返回状态，决定这个作品该去哪找信息 */
   fetch_status?: DlFetchStatus
   /** 上次扫描的处置结果：'' / 跳过 / 已处理 / 禁售 / 下架 / 失败 */
@@ -356,6 +362,47 @@ export interface AdminWorksResponse {
   total: number
   page: number
   pageSize: number
+}
+
+/** 文件操作：目录条目（rel 相对作品文件夹，'/' 分隔） */
+export interface FsEntry {
+  name: string
+  rel: string
+  type: 'dir' | 'file'
+  size: number
+  mtime: string
+}
+
+export interface FsListResponse {
+  path: string
+  root_name: string
+  entries: FsEntry[]
+}
+
+/** 文件操作：目标文件夹选择树（只含目录） */
+export interface FsDirNode {
+  name: string
+  rel: string
+  children: FsDirNode[]
+}
+
+/** 文件操作日志 */
+export interface FileOpLog {
+  id: number
+  op: 'rename' | 'move' | 'copy' | 'download'
+  src_rel: string
+  dst_rel: string
+  size: number
+  ok: boolean
+  message: string
+  created_at: string
+}
+
+export const FILE_OP_LABELS: Record<string, string> = {
+  rename: '改名',
+  move: '移动',
+  copy: '复制',
+  download: '下载',
 }
 
 export interface AdminTag extends TagCount {

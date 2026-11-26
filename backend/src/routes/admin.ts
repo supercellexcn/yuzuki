@@ -5,8 +5,12 @@ import { getDb } from '../db/connection.js'
 import { enrichWork } from '../services/enrich.js'
 import { setManualCover, restoreWorkCover, syncWork, missingFieldsOf } from '../services/workService.js'
 import { ALL_AGES_TAG, CUSTOM_TAG, hiddenWorkFlag } from '../services/hidden.js'
+import { fileOpsRouter } from './fileOps.js'
 
 export const adminRouter = Router()
+
+// 文件操作（改名 / 移动 / 复制 / 下载 / 日志）挂在 /api/admin/works/:rj/fs 下
+adminRouter.use(fileOpsRouter)
 
 const HIDDEN_TYPES = new Set(['work', 'series', 'circle', 'actor', 'tag'])
 
@@ -85,7 +89,15 @@ adminRouter.get('/works', (req, res) => {
   const total = (db.prepare(`SELECT COUNT(*) AS c FROM works w ${whereSql}`).get(...params) as { c: number }).c
   const rows = db
     .prepare(
-      `SELECT w.*, ${hiddenWorkFlag('w')} FROM works w ${whereSql}
+      `SELECT w.*, ${hiddenWorkFlag('w')},
+         (SELECT IFNULL(SUM(f.size), 0) FROM files f WHERE f.work_id = w.id AND f.is_dir = 0) AS total_size,
+         (SELECT wt.rj_code FROM work_translations wt
+            WHERE wt.work_id = w.id AND wt.language = 'zh-Hans'
+            ORDER BY wt.rj_code DESC LIMIT 1) AS rj_zh_hans,
+         (SELECT wt.rj_code FROM work_translations wt
+            WHERE wt.work_id = w.id AND wt.language = 'zh-Hant'
+            ORDER BY wt.rj_code DESC LIMIT 1) AS rj_zh_hant
+       FROM works w ${whereSql}
        ORDER BY w.added_at DESC, w.id DESC LIMIT ? OFFSET ?`
     )
     .all(...params, pageSize, offset) as Array<Record<string, unknown>>
@@ -96,6 +108,9 @@ adminRouter.get('/works', (req, res) => {
       hidden: Number(r.hidden) === 1,
       cover_modified: Number(r.cover_modified) === 1,
       missing: missingFieldsOf(db, r as unknown as { id: number }),
+      total_size: Number(r.total_size || 0),
+      rj_zh_hans: String(r.rj_zh_hans || ''),
+      rj_zh_hant: String(r.rj_zh_hant || ''),
     })),
     total,
     page,

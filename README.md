@@ -81,7 +81,8 @@
 ### 管理后台
 
 - 仅桌面端；五个 Tab：作品 / 系列 / 社团 / 声优 / 标签，选中项为底色胶囊（首个与最后一个 Tab 的内边距补回与其他 Tab 一致，胶囊相对文字居中）。
-- **作品管理**：按 RJ / 标题、社团、系列、声优、标签、信息缺失筛选（「信息缺失」是多选下拉，可选项为标题 / 社团 / 封面 / 发售日 / 价格 / 类型标签，勾多项时命中「缺任意一项」的作品）；表格显示封面、评分 / 评论 / 价格、信息缺失项（全齐显示「完整」）、DL 状态与隐藏状态。支持修改封面（从该作品文件里选图，可还原原始封面）、编辑自定义标签、重新同步（DLsite 优先，缺失时用 HVDB 补；封面同理）、隐藏 / 展示。
+- **作品管理**：按 RJ / 标题、社团、系列、声优、标签、信息缺失筛选（「信息缺失」是多选下拉，可选项为标题 / 社团 / 封面 / 发售日 / 价格 / 类型标签，勾多项时命中「缺任意一项」的作品）；表格显示封面、文件夹名、RJ、简中 / 繁中翻译版 RJ、标题、路径、大小、信息缺失项（全齐显示「完整」）、DL 状态与隐藏状态（社团 / 系列 / 声优 / 评分不再占列，仍可作为筛选条件）。简中 / 繁中 RJ 取自 `work_translations` 里对应语言（`zh-Hans` / `zh-Hant`）的翻译版号，同一语言有多条时取号最大的那个（即关联链路最左端）。支持修改封面（从该作品文件里选图，可还原原始封面）、编辑自定义标签、重新同步（DLsite 优先，缺失时用 HVDB 补；封面同理）、隐藏 / 展示。
+- **文件操作**：作品管理每行右侧「文件操作」打开弹窗（只有点右上角 X 才关闭，点遮罩空白处不会关），以作品文件夹 `RJxxxxx-声优` 为根浏览目录；支持改名（作品文件夹本身也能改，改名后 `works.folder_path` 与 `files` 表立即刷新，RJ 号保持不变以免收藏 / 历史断链）、在作品文件夹内移动 / 复制、单文件下载（不打包 zip）；每次操作写入 `file_ops` 日志，弹窗内可查看并导出 CSV。所有路径都做根目录内校验（含 `realpath`，防符号链接逃逸）。
 - **系列 / 社团 / 声优 / 标签**：可隐藏或展示；隐藏会级联到作品。标签里内置一个「全年龄」自定义标签（启动时自动补齐、不可删除）：抓取 DLsite 元数据时，只要「年龄指定」不是 R18 就自动打上；抓不到年龄的作品不打标。它在媒体库「全部标签」弹层里置顶。
 - 隐藏的作品不会出现在媒体库、搜索、随机推荐、播放历史、收藏的作品列表和相关推荐中。
 - 管理端改名 / 隐藏 / 封面变更后，媒体库下次进入会自动刷新。
@@ -337,6 +338,10 @@ docker compose up -d --build                             # ← 必须带 --build
 - `POST /api/admin/works/:rj/sync` 重新同步元数据与封面（DLsite 优先，HVDB 补）
 - `POST /api/admin/works/:rj/hidden` 隐藏 / 展示作品
 - `POST/DELETE /api/admin/works/:rj/tags` 自定义标签
+- `GET /api/admin/works/:rj/fs?path=` 列作品文件夹（`path` 为相对路径，空 = 根）；`GET /api/admin/works/:rj/fs/tree` 目录树（仅文件夹）
+- `POST /api/admin/works/:rj/fs/rename|move|copy` 改名 / 移动 / 复制（`path=''` 时 rename 表示改作品文件夹本身；移动 / 复制只在作品文件夹内）
+- `GET /api/admin/works/:rj/fs/download?path=` 单文件下载（不打包）
+- `GET /api/admin/works/:rj/fs/logs` / `GET /api/admin/works/:rj/fs/logs/export` 文件操作日志与 CSV 导出
 - `GET /api/admin/series|circles|actors|tags`；`POST/DELETE /api/admin/tags`（内置「全年龄」标签不允许删除）
 - `POST /api/admin/hidden` 通用隐藏（series / circle / actor / tag）
 
@@ -356,6 +361,7 @@ docker compose up -d --build                             # ← 必须带 --build
 
 | 日期 | 改动 |
 | --- | --- |
+| 2026-11-26 | 作品管理改为「文件夹视角 + 文件操作」：① 表格去掉社团 / 系列 / 声优 / 评分·评论·价格四列（筛选条件保留），新增文件夹名、简中 RJ、繁中 RJ、完整路径与文件夹大小（`SUM(files.size)`，`GET /api/admin/works` 多带 `total_size` / `rj_zh_hans` / `rj_zh_hant` 三个字段）；② 新增 `file_ops` 表与 `/api/admin/works/:rj/fs/*` 一整套接口（列目录、目录树、改名、移动、复制、单文件下载、日志、CSV 导出），以作品文件夹 `RJxxxxx-声优` 为根，路径做逻辑 + `realpath` 双重越界校验；③ 前端新增 `FileOpsDialog.vue`，点「文件操作」打开，只有 X 能关（`close-on-click-modal=false`、`close-on-press-escape=false`），改名 / 移动 / 复制 / 下载都在弹窗内完成并留痕；④ 作品文件夹改名后同步 `works.folder_path`、清空 `folder_sig` 并重建 `files` 表，RJ 号不变（收藏 / 播放历史 / 推荐都按 RJ 关联） |
 | 2026-11-20 | 作品卡片 RJ 胶囊改为黑底白字（纯样式）：`WorkCard` 的 `.card-badge` 底色由主题色半透明（`--accent-tag-bg`，跟随「标签透明度」）改为固定纯黑，RJ 号文字白色不变；`FavoriteStar` 内联变体的星标由「未收藏 55% 黑空心 / 已收藏主题色实心」改为统一白色（未收藏白色空心、已收藏实心白星）。黑底白字与封面配色无关，浅色 / 深色封面上都清晰；胶囊几何、投影、点击区域（点星收藏、点 RJ 号进播放页）与其它页面不受影响 |
 | 2026-11-19 | 修复管理功能 Tab 选中胶囊在首尾两项上不居中（纯样式）：Element Plus 的 `.el-tabs--top > .el-tabs__header` 会把**首个 Tab 的 `padding-left` 与末个 Tab 的 `padding-right` 清成 0**（为了对齐外边缘），而 `.el-tabs__item` 是 `justify-content: center`，于是「作品管理」的文字被 22px 右侧内边距挤到胶囊偏左、「标签管理」偏右，中间三项正常。`AdminView.vue` 用 `.tabs :deep(.el-tabs__header .el-tabs__item:nth-child(2)), …:last-child { padding: 0 22px }` 把首尾内边距补回（特异性 5 > Element Plus 的 4，无需 `!important`），五个 Tab 的胶囊与文字左右对称；字体、颜色、圆角、底部 1px 分隔线与交互均未改动 |
 | 2026-11-18 | 修复切到图片模式（M）后「滚动加载更多」失效（纯前端）：图片模式收起卡片下半部分信息区，整页高度骤降，原本要靠滚动才加载下一页的列表可能正好缩到一屏以内，此后既没有滚动条也派发不出 `scroll` 事件，而自动补页只挂在「激活 / 列表落库 / resize」上，切换图片模式一个都不触发。现 `useViewMode` 新增 `imageModeSettleDelay()`（读 `--anim-duration` + 80ms 余量），`LibraryView` 与 `HistoryView` 监听 `imageOnly`：切换后立即补一次页，收放动画结束再校准一次（`fillViewport` 自带串行 + 幂等判断，重复调用安全）；收藏页无分页不受影响，卡片动画与样式未改动 |
