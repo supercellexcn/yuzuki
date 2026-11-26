@@ -32,8 +32,8 @@
         >
           <SidebarIcon name="menu" />
         </button>
-        <!-- 作品详情页：返回按钮紧跟在侧边栏开关右侧，与顶栏其它图标按钮同款 -->
-        <button v-if="isDetailPage" class="top-btn icon-btn" title="返回" @click="goBack">
+        <!-- 详情页 / 播放历史：返回按钮紧跟在侧边栏开关右侧，与顶栏其它图标按钮同款 -->
+        <button v-if="showBackBtn" class="top-btn icon-btn" title="返回" @click="goBack">
           <svg
             viewBox="0 0 24 24"
             fill="none"
@@ -193,8 +193,8 @@ const { imageOnly, toggleImageOnly } = useViewMode()
 useAppearance()
 
 const isLibrary = computed(() => route.name === 'library')
-// 作品详情页：返回按钮放进顶栏（紧跟在侧边栏开关右侧）
-const isDetailPage = computed(() => route.name === 'player')
+// 详情页 / 播放历史：返回按钮统一放进顶栏（紧跟在侧边栏开关右侧）
+const showBackBtn = computed(() => route.name === 'player' || route.name === 'history')
 /** 有历史记录就回退；没有（例如从外部直接打开详情链接）则回媒体库。 */
 function goBack() {
   if (window.history.state?.back) router.back()

@@ -27,8 +27,9 @@
             </button>
             <div class="meta-collapse" :class="{ open: !isMobile || metaOpen }">
               <div class="meta-block">
-                <div class="meta-row clickable" v-if="work.circle" @click="goCircle(work.circle)">
-                  <span class="label">社团</span><span class="value">{{ work.circle }}</span>
+                <div class="meta-row" v-if="work.circle">
+                  <span class="label">社团</span>
+                  <span class="value link" @click="goCircle(work.circle)">{{ work.circle }}</span>
                   <el-tag
                     size="small"
                     class="fav-tag"
@@ -39,8 +40,9 @@
                 <div class="meta-row" v-if="work.release_date">
                   <span class="label">发售日</span>{{ work.release_date }}
                 </div>
-                <div class="meta-row clickable" v-if="work.series" @click="goSeries(work.series)">
-                  <span class="label">系列</span><span class="value">{{ work.series }}</span>
+                <div class="meta-row" v-if="work.series">
+                  <span class="label">系列</span>
+                  <span class="value link" @click="goSeries(work.series)">{{ work.series }}</span>
                 </div>
                 <div class="meta-row" v-if="work.sales_count != null">
                   <span class="label">销量</span>{{ work.sales_count.toLocaleString() }}
@@ -627,7 +629,11 @@ function onRecPointerDown(e: PointerEvent) {
   font-weight: 700;
   cursor: pointer;
 }
-.meta-row.clickable:hover {
+/* 可筛选的文字（社团名 / 系列名）：点击判定范围只到文字本身，不再占满整行 */
+.meta-row .link {
+  cursor: pointer;
+}
+.meta-row .link:hover {
   color: var(--accent);
 }
 /* 评分：星标用固定金色（评分语义色，不随主题变），数值加粗、评论数用弱化色 */
