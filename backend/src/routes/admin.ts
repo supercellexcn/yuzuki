@@ -5,8 +5,12 @@ import { getDb } from '../db/connection.js'
 import { enrichWork } from '../services/enrich.js'
 import { setManualCover, restoreWorkCover, syncWork, missingFieldsOf } from '../services/workService.js'
 import { ALL_AGES_TAG, CUSTOM_TAG, hiddenWorkFlag } from '../services/hidden.js'
+import { fileOpsRouter } from './fileOps.js'
 
 export const adminRouter = Router()
+
+// 文件操作（改名 / 移动 / 复制 / 下载 / 日志）挂在 /api/admin/works/:rj/fs 下
+adminRouter.use(fileOpsRouter)
 
 const HIDDEN_TYPES = new Set(['work', 'series', 'circle', 'actor', 'tag'])
 
@@ -42,6 +46,7 @@ adminRouter.get('/works', (req, res) => {
   const actor = String(req.query.actor || '').trim()
   const series = String(req.query.series || '').trim()
   const tag = String(req.query.tag || '').trim()
+  const trans = String(req.query.trans || '').trim()
   const missing = String(req.query.missing || '')
     .split(',')
     .map((s) => s.trim())
@@ -77,16 +82,53 @@ adminRouter.get('/works', (req, res) => {
     )
     params.push(tag)
   }
+  // 简繁翻译筛选：hans / hant / any（有任一）/ both（都有）
+  if (trans) {
+    const hans = `EXISTS(SELECT 1 FROM work_translations wt WHERE wt.work_id = w.id AND wt.language = 'zh-Hans')`
+    const hant = `EXISTS(SELECT 1 FROM work_translations wt WHERE wt.work_id = w.id AND wt.language = 'zh-Hant')`
+    if (trans === 'hans') where.push(hans)
+    else if (trans === 'hant') where.push(hant)
+    else if (trans === 'any') where.push(`(${hans} OR ${hant})`)
+    else if (trans === 'both') where.push(`(${hans} AND ${hant})`)
+  }
   // 信息缺失筛选：勾选多项时为「缺任意一项」；评分 / 评论数为 0 属于正常，不参与缺失判定
   const missingConds = missing.map((k) => MISSING_COND[k]).filter(Boolean)
   if (missingConds.length) where.push(`(${missingConds.join(' OR ')})`)
   const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : ''
 
   const total = (db.prepare(`SELECT COUNT(*) AS c FROM works w ${whereSql}`).get(...params) as { c: number }).c
+
+  // 排序：folder / rj / rj_hans / rj_hant，升序 asc、降序 desc；不传则保持「最近入库优先」
+  // folder 取「相对扫描源根目录」的那一段（即作品文件夹名），这样多个源路径混在一起也能按文件夹名排
+  const sortKey = String(req.query.sort || '').trim()
+  const sortOrder = String(req.query.order || 'desc').toLowerCase() === 'asc' ? 'ASC' : 'DESC'
+  const FOLDER_NAME = `CASE WHEN w.source_path != '' AND INSTR(w.folder_path, w.source_path) = 1
+      THEN SUBSTR(w.folder_path, LENGTH(w.source_path) + 2) ELSE w.folder_path END`
+  // RJ 号有两种长度：早期 6 位（RJ408342）、2021 年后 8 位（RJ01354483）。
+  // 按字符串排会把「RJ408342」排到「RJ0135xxxx」后面，和实际发售时间相反；
+  // 这里统一取数字部分按整数排（8 位最小值 10000000 > 6 位最大值 999999，正好是新号在后）。
+  const rjNum = (col: string) => `CAST(SUBSTR(IFNULL(${col}, ''), 3) AS INTEGER)`
+  const ORDER_BY: Record<string, string> = {
+    folder: `${FOLDER_NAME} COLLATE NOCASE ${sortOrder}, w.rj_code ${sortOrder}`,
+    rj: `${rjNum('w.rj_code')} ${sortOrder}, w.rj_code ${sortOrder}`,
+    rj_hans: `${rjNum('rj_zh_hans')} ${sortOrder}, w.rj_code ${sortOrder}`,
+    rj_hant: `${rjNum('rj_zh_hant')} ${sortOrder}, w.rj_code ${sortOrder}`,
+  }
+  const orderSql = ORDER_BY[sortKey] || 'w.added_at DESC, w.id DESC'
+
   const rows = db
     .prepare(
-      `SELECT w.*, ${hiddenWorkFlag('w')} FROM works w ${whereSql}
-       ORDER BY w.added_at DESC, w.id DESC LIMIT ? OFFSET ?`
+      `SELECT w.*, ${hiddenWorkFlag('w')},
+         (SELECT IFNULL(SUM(f.size), 0) FROM files f WHERE f.work_id = w.id AND f.is_dir = 0) AS total_size,
+         (SELECT wt.rj_code FROM work_translations wt
+            WHERE wt.work_id = w.id AND wt.language = 'zh-Hans'
+            ORDER BY wt.rj_code DESC LIMIT 1) AS rj_zh_hans,
+         (SELECT wt.rj_code FROM work_translations wt
+            WHERE wt.work_id = w.id AND wt.language = 'zh-Hant'
+            ORDER BY wt.rj_code DESC LIMIT 1) AS rj_zh_hant,
+         ${FOLDER_NAME} AS folder_name
+       FROM works w ${whereSql}
+       ORDER BY ${orderSql} LIMIT ? OFFSET ?`
     )
     .all(...params, pageSize, offset) as Array<Record<string, unknown>>
 
@@ -96,6 +138,9 @@ adminRouter.get('/works', (req, res) => {
       hidden: Number(r.hidden) === 1,
       cover_modified: Number(r.cover_modified) === 1,
       missing: missingFieldsOf(db, r as unknown as { id: number }),
+      total_size: Number(r.total_size || 0),
+      rj_zh_hans: String(r.rj_zh_hans || ''),
+      rj_zh_hant: String(r.rj_zh_hant || ''),
     })),
     total,
     page,

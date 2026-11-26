@@ -317,6 +317,11 @@ function scrollToTop() {
   --text: #e8ebf0;
   --muted: #9aa3b0;
   --accent: #6ea8fe;
+  /* 输入类控件的文字色：由 useAppearance 按「控件表面色」取反后覆盖 */
+  --control-fg: #e8ebf0;
+  --control-muted: rgba(232, 235, 240, 0.55);
+  /* 强调色底上的前景色（选中态文字 / 图标）：由 useAppearance 按强调色取反后覆盖 */
+  --accent-fg: #0b0e12;
 
   /* ---- 外观变量（由 composables/useAppearance.ts 按设置覆盖）---- */
   --wallpaper-image: none;
@@ -420,6 +425,133 @@ html.has-acrylic .el-table {
   --el-table-header-bg-color: transparent;
   /* 悬停态改半透明叠加，避免一块不透明色盖住毛玻璃 */
   --el-table-row-hover-bg-color: rgba(255, 255, 255, 0.06);
+}
+/*
+ * 全站默认按钮反色（项目级约定，不要在组件里重复定义）：
+ * EP 走的是浅色主题，未指定 type 的按钮默认是「半透明白底 + 深灰字」，
+ * 压在深色面板 / 深色表格上会突兀、字也发灰。这里把所有非语义色按钮统一成
+ * 透明底 + 面板前景色文字 + 淡边框，悬停转主题色。
+ * 指定了 type 的按钮（primary / success / warning / danger / info）保持原语义色不变；
+ * link / text 按钮也不受影响（它们没有底色，由各自场景控制颜色）。
+ */
+.el-button:not(.el-button--primary):not(.el-button--success):not(.el-button--warning):not(.el-button--danger):not(.el-button--info):not(.is-link):not(.is-text) {
+  --el-button-bg-color: transparent;
+  --el-button-text-color: var(--panel-fg);
+  --el-button-border-color: var(--panel-line, rgba(255, 255, 255, 0.2));
+  --el-button-hover-bg-color: rgba(255, 255, 255, 0.08);
+  --el-button-hover-text-color: var(--accent);
+  --el-button-hover-border-color: var(--accent);
+  --el-button-active-bg-color: rgba(255, 255, 255, 0.12);
+  --el-button-active-text-color: var(--accent);
+  --el-button-active-border-color: var(--accent);
+  --el-button-disabled-bg-color: transparent;
+  --el-button-disabled-text-color: rgba(255, 255, 255, 0.32);
+  --el-button-disabled-border-color: var(--panel-line, rgba(255, 255, 255, 0.1));
+}
+/*
+ * 表单控件文字反色（同样是项目级约定）：EP 浅色主题给控件的是深灰文字，
+ * 而控件底色是「面板色 + 半透明白」，控件不透明度调低时底色接近深色面板，
+ * 深灰字就基本看不见了（设置页的源路径 / 代理 / 封面目录 / 数字输入都中招）。
+ * 这里统一用 useAppearance 按控件表面色取反出来的 --control-fg，
+ * 深底给浅字、浅底给深字，随「控件不透明度」自动切换。
+ */
+/* 直接覆盖 EP 的输入框变量，内部所有状态（含 focus / disabled）都会跟着走 */
+.el-input,
+.el-textarea,
+.el-select,
+.el-input-number {
+  --el-input-text-color: var(--control-fg);
+  --el-input-placeholder-color: var(--control-muted);
+  --el-input-icon-color: var(--control-muted);
+}
+.el-input__inner,
+.el-textarea__inner,
+.el-select__selected-item,
+.el-select__placeholder,
+.el-select__input,
+.el-range-input,
+.el-input__prefix,
+.el-input__suffix,
+.el-input__count {
+  color: var(--control-fg);
+}
+.el-input__inner::placeholder,
+.el-textarea__inner::placeholder,
+.el-select__placeholder.is-transparent {
+  color: var(--control-muted);
+}
+.el-input.is-disabled .el-input__inner,
+.el-input__inner:disabled,
+.el-textarea__inner:disabled {
+  color: var(--control-muted);
+  -webkit-text-fill-color: var(--control-muted);
+}
+/* 数字框两侧的 +/- 按钮：EP 给的是不透明浅灰底，深色面板上会突兀且图标发灰 */
+.el-input-number__decrease,
+.el-input-number__increase {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--panel-fg);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+.el-input-number__decrease:hover,
+.el-input-number__increase:hover {
+  color: var(--accent);
+}
+/* 复选框 / 单选框的说明文字跟着面板前景色走 */
+.el-checkbox__label,
+.el-radio__label {
+  color: var(--panel-fg);
+}
+/*
+ * 分段控件（设置里的「作品卡片大小」）、开关、进度条、复选框外框同样是
+ * EP 浅色主题的浅底深字，深色面板上一样看不清，统一走反色：
+ * - 分段控件未选中：控件底色 + --control-fg 文字；选中：强调色底 + --accent-fg 文字
+ * - 开关未选中轨道、进度条轨道改成半透明白，百分比文字用 --panel-fg
+ * - 复选框外框半透明白底 + 淡边，选中填强调色、勾用 --accent-fg
+ */
+.el-radio-button__inner {
+  background: var(--el-fill-color-blank);
+  color: var(--control-fg);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: none;
+  font-weight: 500;
+}
+.el-radio-button__inner:hover {
+  color: var(--accent);
+}
+.el-radio-button__original-radio:checked + .el-radio-button__inner {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+  box-shadow: -1px 0 0 0 var(--accent);
+}
+.el-switch__label {
+  color: var(--panel-fg);
+}
+.el-switch:not(.is-checked) .el-switch__core {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: transparent;
+}
+.el-progress__text {
+  color: var(--panel-fg);
+}
+.el-progress-bar__outer {
+  background: rgba(255, 255, 255, 0.12);
+}
+.el-checkbox__inner {
+  background-color: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+.el-checkbox__input.is-checked .el-checkbox__inner,
+.el-checkbox__input.is-indeterminate .el-checkbox__inner {
+  background-color: var(--accent);
+  border-color: var(--accent);
+}
+.el-checkbox__input.is-checked .el-checkbox__inner::after {
+  border-color: var(--accent-fg);
+}
+.el-color-picker__trigger {
+  border-color: rgba(255, 255, 255, 0.18);
 }
 /*
  * 全屏播放器的整屏蒙版：底色不透明度跟随面板透明度，模糊跟随面板模糊 */

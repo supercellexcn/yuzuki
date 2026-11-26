@@ -1,7 +1,7 @@
 <template>
   <div class="works-admin">
     <!-- 筛选栏 -->
-    <div class="filters">
+    <div class="filters" v-contrast>
       <el-input
         v-model="filters.q"
         placeholder="搜索 RJ / 标题"
@@ -10,36 +10,6 @@
         @keyup.enter="onFilterChange"
         @clear="onFilterChange"
       />
-      <el-select
-        v-model="filters.circle"
-        placeholder="全部社团"
-        filterable
-        clearable
-        style="width: 180px"
-        @change="onFilterChange"
-      >
-        <el-option v-for="c in circles" :key="c.name" :value="c.name" :label="`${c.name}（${c.count}）`" />
-      </el-select>
-      <el-select
-        v-model="filters.series"
-        placeholder="全部系列"
-        filterable
-        clearable
-        style="width: 180px"
-        @change="onFilterChange"
-      >
-        <el-option v-for="s in series" :key="s.name" :value="s.name" :label="`${s.name}（${s.count}）`" />
-      </el-select>
-      <el-select
-        v-model="filters.actor"
-        placeholder="全部声优"
-        filterable
-        clearable
-        style="width: 180px"
-        @change="onFilterChange"
-      >
-        <el-option v-for="a in actors" :key="a.name" :value="a.name" :label="`${a.name}（${a.count}）`" />
-      </el-select>
       <el-select
         v-model="filters.tag"
         placeholder="全部标签"
@@ -62,11 +32,22 @@
       >
         <el-option v-for="f in MISSING_FIELD_OPTIONS" :key="f" :value="f" :label="MISSING_FIELD_LABELS[f]" />
       </el-select>
+      <el-select
+        v-model="filters.trans"
+        placeholder="简繁翻译"
+        clearable
+        style="width: 170px"
+        @change="onFilterChange"
+      >
+        <el-option v-for="o in TRANS_OPTIONS" :key="o.value" :value="o.value" :label="o.label" />
+      </el-select>
       <el-button :loading="loading" @click="load">刷新</el-button>
+      <div class="filter-spacer" />
+      <el-button @click="logVisible = true">操作日志</el-button>
     </div>
 
     <!-- 表格 -->
-    <el-table :data="items" v-loading="loading" size="default" row-key="id" class="table">
+    <el-table v-contrast.surface :data="items" v-loading="loading" size="default" row-key="id" class="table" @sort-change="onSortChange">
       <el-table-column label="封面" width="64">
         <template #default="{ row }">
           <img
@@ -78,12 +59,22 @@
           <div v-else class="no-cover">{{ row.rj_code }}</div>
         </template>
       </el-table-column>
-      <el-table-column label="RJ" prop="rj_code" width="120" />
-      <el-table-column label="标题" prop="title" min-width="220" show-overflow-tooltip />
-      <el-table-column label="社团" prop="circle" width="130" show-overflow-tooltip />
-      <el-table-column label="系列" prop="series" width="130" show-overflow-tooltip />
-      <el-table-column label="声优" min-width="150">
-        <template #default="{ row }">{{ row.actors.slice(0, 3).join('、') }}</template>
+      <el-table-column label="文件夹" prop="folder_name" sortable="custom" min-width="220" show-overflow-tooltip>
+        <template #default="{ row }">{{ folderName(row.folder_path) }}</template>
+      </el-table-column>
+      <el-table-column label="RJ" prop="rj_code" sortable="custom" width="120" />
+      <el-table-column label="简中 RJ" prop="rj_zh_hans" sortable="custom" width="130">
+        <template #default="{ row }">{{ row.rj_zh_hans || '—' }}</template>
+      </el-table-column>
+      <el-table-column label="繁中 RJ" prop="rj_zh_hant" sortable="custom" width="130">
+        <template #default="{ row }">{{ row.rj_zh_hant || '—' }}</template>
+      </el-table-column>
+      <el-table-column label="标题" prop="title" min-width="200" show-overflow-tooltip />
+      <el-table-column label="路径" min-width="240" show-overflow-tooltip>
+        <template #default="{ row }"><span class="path-cell">{{ row.folder_path }}</span></template>
+      </el-table-column>
+      <el-table-column label="大小" width="100" align="right">
+        <template #default="{ row }">{{ formatSize(row.total_size) }}</template>
       </el-table-column>
       <el-table-column label="标签" min-width="160">
         <template #default="{ row }">
@@ -96,14 +87,6 @@
           >
             {{ t.name }}
           </el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column label="评分 / 评论 / 价格" width="140">
-        <template #default="{ row }">
-          <div class="stats-line">
-            {{ row.rating == null && row.rating_count == null ? '—' : `${row.rating ?? 0} 分（${row.rating_count ?? 0}）` }}
-          </div>
-          <div class="stats-line">{{ priceText(row.price) }}</div>
         </template>
       </el-table-column>
       <el-table-column label="信息缺失" width="170">
@@ -145,8 +128,9 @@
           <el-tag v-else size="small" type="success">正常</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="280" fixed="right">
+      <el-table-column label="操作" width="400" fixed="right">
         <template #default="{ row }">
+          <el-button size="small" type="primary" plain @click="openFs(row)">文件操作</el-button>
           <el-button size="small" @click="openCover(row)">修改封面</el-button>
           <el-button size="small" @click="openTags(row)">标签</el-button>
           <el-button size="small" :loading="syncingRj === row.rj_code" @click="syncWork(row)">同步</el-button>
@@ -158,7 +142,7 @@
     </el-table>
 
     <!-- 分页：默认每页 20 条 -->
-    <div class="pager">
+    <div class="pager" v-contrast>
       <el-pagination
         layout="total, prev, pager, next, sizes"
         :total="total"
@@ -172,6 +156,8 @@
 
     <CoverDialog v-model="coverVisible" :rj="coverRj" @changed="onDialogChanged" />
     <TagEditDialog v-model="tagVisible" :work="tagWork" @changed="onDialogChanged" />
+    <FileOpsDialog v-model="fsVisible" :rj="fsRj" @changed="onDialogChanged" />
+    <FileOpsLogDialog v-model="logVisible" />
   </div>
 </template>
 
@@ -180,28 +166,19 @@ import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   getAdminWorks,
-  getAdminCircles,
-  getAdminActors,
-  getAdminSeries,
   getAdminTags,
   setWorkHidden,
   syncAdminWork,
   authedUrl,
 } from '../../api'
 import { CUSTOM_TAG, DL_STATUS_LABELS, MISSING_FIELD_LABELS, MISSING_FIELD_OPTIONS } from '../../api/types'
-import type {
-  AdminWork,
-  AdminCircle,
-  AdminActor,
-  AdminSeries,
-  AdminTag,
-  DlFetchStatus,
-  MissingField,
-} from '../../api/types'
+import type { AdminWork, AdminTag, DlFetchStatus, MissingField } from '../../api/types'
 import { useLibraryStore } from '../../stores/library'
 import { useAdminPageSize } from '../../composables/useAdminPageSize'
 import CoverDialog from './CoverDialog.vue'
 import TagEditDialog from './TagEditDialog.vue'
+import FileOpsDialog from './FileOpsDialog.vue'
+import FileOpsLogDialog from './FileOpsLogDialog.vue'
 
 const lib = useLibraryStore()
 const { pageSize, setPageSize, ensureLoaded } = useAdminPageSize('works')
@@ -212,22 +189,54 @@ const page = ref(1)
 const loading = ref(false)
 const coverVersion = ref(0)
 
-const filters = reactive({ q: '', circle: '', series: '', actor: '', tag: '', missing: [] as MissingField[] })
-const circles = ref<AdminCircle[]>([])
-const series = ref<AdminSeries[]>([])
-const actors = ref<AdminActor[]>([])
+const filters = reactive({ q: '', tag: '', missing: [] as MissingField[], trans: '' })
 const tags = ref<AdminTag[]>([])
+
+/** 简繁翻译筛选：默认不选 = 不筛选 */
+const TRANS_OPTIONS = [
+  { value: 'hans', label: '有简中翻译' },
+  { value: 'hant', label: '有繁中翻译' },
+  { value: 'any', label: '简中或繁中（有任一）' },
+  { value: 'both', label: '简中 + 繁中都有' },
+]
 
 const coverVisible = ref(false)
 const coverRj = ref('')
 const tagVisible = ref(false)
 const tagWork = ref<AdminWork | null>(null)
 const syncingRj = ref('')
+const fsVisible = ref(false)
+const fsRj = ref('')
+const logVisible = ref(false)
+/** 表头排序：folder / rj / rj_hans / rj_hant；空表示默认「最近入库优先」 */
+const SORT_KEYS: Record<string, string> = {
+  folder_name: 'folder',
+  rj_code: 'rj',
+  rj_zh_hans: 'rj_hans',
+  rj_zh_hant: 'rj_hant',
+}
+const sortKey = ref('')
+const sortOrder = ref<'asc' | 'desc' | ''>('')
 
-/** 价格展示：null = 没抓到，0 = 免费 */
-function priceText(v: number | null): string {
-  if (v == null) return '价格未知'
-  return v === 0 ? '免费' : `¥${v.toLocaleString()}`
+/** 文件夹名：取 folder_path 的最后一段（兼容 / 与 \ 两种分隔符）。 */
+function folderName(p: string): string {
+  if (!p) return '—'
+  const parts = p.split(/[\\/]/).filter(Boolean)
+  return parts.length ? parts[parts.length - 1] : p
+}
+
+/** 文件总大小（字节）→ 人类可读。 */
+function formatSize(v: number | undefined): string {
+  const n = Number(v || 0)
+  if (!n) return '0 B'
+  const units = ['B', 'KB', 'MB', 'GB', 'TB']
+  let x = n
+  let i = 0
+  while (x >= 1024 && i < units.length - 1) {
+    x /= 1024
+    i += 1
+  }
+  return `${x >= 100 || i === 0 ? Math.round(x) : x.toFixed(1)} ${units[i]}`
 }
 
 function fieldLabel(f: MissingField): string {
@@ -297,16 +306,7 @@ function lastScanHint(row: AdminWork): string {
 
 async function loadOptions() {
   try {
-    const [c, s, a, t] = await Promise.all([
-      getAdminCircles(),
-      getAdminSeries(),
-      getAdminActors(),
-      getAdminTags(),
-    ])
-    circles.value = c
-    series.value = s
-    actors.value = a
-    tags.value = t
+    tags.value = await getAdminTags()
   } catch {
     /* 忽略 */
   }
@@ -317,11 +317,11 @@ async function load() {
   try {
     const res = await getAdminWorks({
       q: filters.q || undefined,
-      circle: filters.circle || undefined,
-      series: filters.series || undefined,
-      actor: filters.actor || undefined,
       tag: filters.tag || undefined,
       missing: filters.missing.length ? filters.missing.join(',') : undefined,
+      trans: filters.trans || undefined,
+      sort: sortKey.value || undefined,
+      order: sortOrder.value || undefined,
       page: page.value,
       pageSize: pageSize.value,
     })
@@ -335,6 +335,18 @@ async function load() {
 }
 
 function onFilterChange() {
+  page.value = 1
+  void load()
+}
+/** 表头排序：升序 = 上方三角主题色，降序 = 下方三角主题色（Element Plus 原生菱形箭头） */
+function onSortChange({ prop, order }: { prop: string; order: 'ascending' | 'descending' | null }) {
+  if (!order) {
+    sortKey.value = ''
+    sortOrder.value = ''
+  } else {
+    sortKey.value = SORT_KEYS[prop] || ''
+    sortOrder.value = order === 'ascending' ? 'asc' : 'desc'
+  }
   page.value = 1
   void load()
 }
@@ -355,6 +367,10 @@ function openCover(row: AdminWork) {
 function openTags(row: AdminWork) {
   tagWork.value = row
   tagVisible.value = true
+}
+function openFs(row: AdminWork) {
+  fsRj.value = row.rj_code
+  fsVisible.value = true
 }
 
 async function toggleHidden(row: AdminWork) {
@@ -422,6 +438,9 @@ onMounted(async () => {
   gap: 8px;
   flex-wrap: wrap;
 }
+.filter-spacer {
+  flex: 1;
+}
 .table {
   width: 100%;
 }
@@ -448,10 +467,26 @@ onMounted(async () => {
   display: flex;
   justify-content: flex-end;
 }
-.stats-line {
+.path-cell {
   font-size: 12px;
-  color: var(--muted);
-  line-height: 18px;
+  /* 用面板前景色的弱化版：壁纸偏亮时 --muted 这种固定灰会糊在浅底上 */
+  color: var(--panel-muted);
+}
+/*
+ * 表头排序箭头：两个三角形拼成菱形，升序点亮上方、降序点亮下方。
+ * 未选中那一半用 38% 白，深色表头上才看得出「这是个可点的菱形」。
+ */
+.table :deep(.sort-caret.ascending) {
+  border-bottom-color: rgba(255, 255, 255, 0.38);
+}
+.table :deep(.sort-caret.descending) {
+  border-top-color: rgba(255, 255, 255, 0.38);
+}
+.table :deep(.ascending .sort-caret.ascending) {
+  border-bottom-color: var(--accent);
+}
+.table :deep(.descending .sort-caret.descending) {
+  border-top-color: var(--accent);
 }
 .missing-tag {
   margin: 0 4px 4px 0;

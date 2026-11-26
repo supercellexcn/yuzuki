@@ -1,9 +1,9 @@
 <template>
   <div class="history" :class="{ cards: view === 'card' }">
-    <div class="back">
+    <div class="back" v-contrast>
       <BackButton />
     </div>
-    <div class="head">
+    <div class="head" v-contrast>
       <h2>播放历史 <span class="count">共 {{ total }} 段</span></h2>
       <el-radio-group v-model="view" size="small">
         <el-radio-button value="list">列表</el-radio-button>

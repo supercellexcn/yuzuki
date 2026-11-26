@@ -81,7 +81,9 @@
 ### 管理后台
 
 - 仅桌面端；五个 Tab：作品 / 系列 / 社团 / 声优 / 标签，选中项为底色胶囊（首个与最后一个 Tab 的内边距补回与其他 Tab 一致，胶囊相对文字居中）。
-- **作品管理**：按 RJ / 标题、社团、系列、声优、标签、信息缺失筛选（「信息缺失」是多选下拉，可选项为标题 / 社团 / 封面 / 发售日 / 价格 / 类型标签，勾多项时命中「缺任意一项」的作品）；表格显示封面、评分 / 评论 / 价格、信息缺失项（全齐显示「完整」）、DL 状态与隐藏状态。支持修改封面（从该作品文件里选图，可还原原始封面）、编辑自定义标签、重新同步（DLsite 优先，缺失时用 HVDB 补；封面同理）、隐藏 / 展示。
+- **作品管理**：按 RJ / 标题、标签、信息缺失、简繁翻译筛选（社团 / 系列 / 声优 已不作为筛选控件，仍是接口参数）；「信息缺失」是多选下拉，可选项为标题 / 社团 / 封面 / 发售日 / 价格 / 类型标签，勾多项时命中「缺任意一项」的作品；「简繁翻译」默认不选（不筛选），可选「有简中翻译」「有繁中翻译」「简中或繁中（有任一）」「简中 + 繁中都有」，判定依据是 `work_translations` 的 `zh-Hans` / `zh-Hant`。表格显示封面、文件夹名、RJ、简中 / 繁中翻译版 RJ、标题、路径、大小、信息缺失项（全齐显示「完整」）、DL 状态与隐藏状态；**文件夹 / RJ / 简中 RJ / 繁中 RJ 四列可点表头排序**（列名后是两个三角形拼成的菱形，升序点亮上方三角、降序点亮下方三角，均为主题色；再点一次回到默认的「最近入库优先」）。RJ 三种排序都按**数字部分**比较而不是字符串 —— 早期 6 位号（RJ408342）排在 8 位号（RJ01354483）之前，与实际发售时间一致。简中 / 繁中 RJ 取自 `work_translations` 里对应语言（`zh-Hans` / `zh-Hant`）的翻译版号，同一语言有多条时取号最大的那个（即关联链路最左端）。支持修改封面（从该作品文件里选图，可还原原始封面）、编辑自定义标签、重新同步（DLsite 优先，缺失时用 HVDB 补；封面同理）、隐藏 / 展示。
+- **文件操作**：作品管理每行右侧「文件操作」打开弹窗（只有点右上角 X 才关闭，点遮罩空白处不会关），以作品文件夹 `RJxxxxx-声优` 为根**层级展示**整棵目录树（带连接线，**默认只展开作品根目录**，子文件夹自行点开；可展开 / 折叠 / 展开全部 / 折叠全部；文件按扩展名区分图标：复用侧边栏 / 作品详情那套线性图标包（音乐 / 图片 / 视频 / 文本字幕与 PDF / 压缩包 / 其它，并按类型着色）。支持改名（作品文件夹本身也能改，改名后 `works.folder_path` 与 `files` 表立即刷新，RJ 号保持不变以免收藏 / 历史断链）、移动 / 复制（按钮选目标，或**直接把文件 / 文件夹拖到目标文件夹上**，悬停 600ms 自动展开折叠的文件夹）、下载（单文件直下；文件夹 / 多选 / 整包都打包成 zip —— 浏览器无法直接下载文件夹，采用 store 模式边读边写，不占内存、不引第三方依赖）；每个文件行右侧有勾选框，可「下载选中」。所有路径都做根目录内校验（含 `realpath`，防符号链接逃逸）。改名 / 移动 / 复制 / 下载都会记入 `file_ops`。
+- **操作日志**：属于作品管理功能（不是单个作品的弹窗内），筛选栏右侧「操作日志」打开全库汇总列表 —— 时间、RJ、文件夹、操作类型、源 / 目标路径、大小、结果、说明，可按 RJ 与操作类型筛选、分页浏览，并一键导出 CSV（当前筛选条件下导出）。
 - **系列 / 社团 / 声优 / 标签**：可隐藏或展示；隐藏会级联到作品。标签里内置一个「全年龄」自定义标签（启动时自动补齐、不可删除）：抓取 DLsite 元数据时，只要「年龄指定」不是 R18 就自动打上；抓不到年龄的作品不打标。它在媒体库「全部标签」弹层里置顶。
 - 隐藏的作品不会出现在媒体库、搜索、随机推荐、播放历史、收藏的作品列表和相关推荐中。
 - 管理端改名 / 隐藏 / 封面变更后，媒体库下次进入会自动刷新。
@@ -332,11 +334,15 @@ docker compose up -d --build                             # ← 必须带 --build
 
 **管理后台**
 
-- `GET /api/admin/works?missing=title,price&…` / `GET /api/admin/works/:rj`（`missing` 为逗号分隔的缺失项，命中缺任意一项的作品；每行返回 `missing` 数组）
+- `GET /api/admin/works?missing=title,price&trans=both&sort=rj_hans&order=asc&…` / `GET /api/admin/works/:rj`（`missing` 为逗号分隔的缺失项，命中缺任意一项的作品；`trans` = `hans` / `hant` / `any` / `both` 按简繁翻译筛选；`sort` = `folder` / `rj` / `rj_hans` / `rj_hant`，`order` = `asc` / `desc`，不传则最近入库优先；每行返回 `missing` 数组与 `total_size` / `rj_zh_hans` / `rj_zh_hant`）
 - `POST /api/admin/works/:rj/cover` / `POST /api/admin/works/:rj/cover/restore`
 - `POST /api/admin/works/:rj/sync` 重新同步元数据与封面（DLsite 优先，HVDB 补）
 - `POST /api/admin/works/:rj/hidden` 隐藏 / 展示作品
 - `POST/DELETE /api/admin/works/:rj/tags` 自定义标签
+- `GET /api/admin/works/:rj/fs/tree?files=1` 层级目录树（不带 `files` 只含文件夹，给移动 / 复制选目标；`files=1` 含文件与大小 / 时间，给文件操作弹窗）
+- `POST /api/admin/works/:rj/fs/rename|move|copy` 改名 / 移动 / 复制（`path=''` 时 rename 表示改作品文件夹本身；移动 / 复制只在作品文件夹内）
+- `GET /api/admin/works/:rj/fs/download?path=` 单文件下载；`GET /api/admin/works/:rj/fs/zip?path=a&path=b` 打包下载（文件夹 / 多选，store 模式，单次 ≤200 项，不做 ZIP64）
+- `GET /api/admin/file-ops?rj=&op=&page=&pageSize=` 作品管理操作日志（全库汇总，含 `rj_code` / `folder_path`）；`GET /api/admin/file-ops/export` 同条件导出 CSV
 - `GET /api/admin/series|circles|actors|tags`；`POST/DELETE /api/admin/tags`（内置「全年龄」标签不允许删除）
 - `POST /api/admin/hidden` 通用隐藏（series / circle / actor / tag）
 
@@ -352,10 +358,52 @@ docker compose up -d --build                             # ← 必须带 --build
   2. 双 `<audio>` 元素交替播放（社区对该问题的常用 workaround）——会导致通知栏显示的曲目与界面实际播放的不一致，以及循环播放。
   如需继续处理，建议先找一台设备确认「换曲瞬间是否存在没有元素在播的空窗」，再决定方向。
 
+## 数据库损坏的恢复
+
+启动日志出现 `Error: database disk image is malformed`，或启动自检打印
+`[yuzuki] 数据库自检未通过`，说明 `/data/yuzuki.db` 的页结构已经损坏
+（多见于容器被强杀 / 掉电 / 边运行边从 NAS 复制备份）。数据一般仍能读出来，
+按下面步骤重建即可，**不需要重新扫描元数据**：
+
+1. 停后端：`docker compose stop backend`（别用 `docker kill` / `kill -9`）。后端收到
+   `SIGTERM` 会先关库做 WAL checkpoint，正常退出不会二次损伤。
+2. 备份整个数据目录：`cp -a backend/data backend/data.bak-<时间>`（含 `-wal` / `-shm`）。
+3. 重建数据库，任选一种：
+   - 有 `sqlite3` CLI：`sqlite3 yuzuki.db ".recover" | sqlite3 yuzuki.repaired.db`
+   - 没有 CLI：用任意 SQLite 客户端执行 `VACUUM INTO 'yuzuki.repaired.db'`；
+     若仍报索引 / 唯一约束错误，就新建空库按表 `INSERT OR REPLACE` 复制。
+     注意 `work_tags` / `work_actors` / `work_translations` 是联合主键，要用
+     `SELECT DISTINCT` 去重（本次现场就是 `work_tags` 多了 2 条重复行，
+     导致 `REINDEX` 直接失败）。
+4. 校验：`PRAGMA integrity_check;` 必须只返回一行 `ok`。
+5. 替换：删掉 `yuzuki.db` / `yuzuki.db-wal` / `yuzuki.db-shm`，把修复库改名成
+   `yuzuki.db`，再 `docker compose start backend`。
+6. 起来后建议跑一次扫描，把 `files` 表与磁盘对齐（不会重抓元数据）。
+
+预防：后端已在 `SIGTERM` / `SIGINT` 时优雅关库，`docker-compose.yml` 也给 backend 设了
+`stop_grace_period: 20s`；请用 `docker compose stop / restart` 而不是强杀，也不要在
+容器运行时整目录复制 / 还原 `backend/data`。
+
 ## 最近更新
 
 | 日期 | 改动 |
 | --- | --- |
+| 2026-11-26 | 反色改为**局部背景取样**（方案 A，不再加任何面板 / 蒙版）：新增 `composables/useLocalContrast.ts` + 全局指令 `v-contrast` —— 壁纸加载后缩成 64×36 亮度网格（按 URL 缓存），元素登记后把它的矩形映射回图片坐标取格子，用「最亮格对白字、最暗格对黑字」的 WCAG 对比度取更稳的一方（最坏情况优先），并下发 `--panel-fg / --panel-muted / --panel-line / --control-fg / --control-muted / --text / --muted`（内联，子树继承）。三种模式：默认按壁纸、`.surface` 先把元素自身半透明底色叠上去（表格 / 设置卡片）、`.top` 只看顶部 48px（Tab 栏）。挂载位置：管理页 head + Tab、作品管理筛选栏 / 分页、标签与系列等管理页工具条、设置页头 + 各卡片、媒体库已选条件行、历史 / 收藏 / 播放页工具条；`scroll / resize / 壁纸与面板设置变化` 时 rAF 节流重算，先读后写避免重排。修掉了「整图平均色判成深底却下发白字 → 浅色壁纸一片白」的根因 |
+| 2026-11-26 | 管理页浅色壁纸下仍「一片白」的根因：整页（标题 / Tab / 筛选栏 / 分页）直接压在壁纸上，而按钮是「透明底 + 白色高光渐变」、文字用浅色，浅壁纸上就全糊了；上一版只修正了「面板表面色」的取反，但这一页根本没有面板。现在 `.admin` 整块铺 `var(--panel)` 面板（圆角 + 1px 淡边 + 内边距），标题 / 提示 / Tab 文字改用 `--panel-fg` / `--panel-muted`，Tab 悬停底色由硬编码深色改为 `rgba(255,255,255,.08)`，分隔线改成 12% 白 —— 所有控件重新落在已知底色上，`--control-fg` / `--panel-fg` 才真正成立 |
+| 2026-11-26 | 两处修正：① **面板前景色把壁纸算进来** —— 之前 `--panel-fg` 只按 `panelMix` 取反，浅色壁纸 + 面板半透明时面板实际是亮的却仍下发白字，管理页表头 / 表格变成「白底白字」。现在改为 `panelSurface = 壁纸均色 ∘ 面板色（按面板不透明度）`，`--panel-fg` / `--control-fg` 都基于它取反，和作品卡片正文同一套算法；② **RJ 排序按数字部分** —— 6 位旧号与 8 位新号混排时字符串排序会把 `RJ408342` 排到 `RJ01354483` 之后（与发售时间相反），改为 `CAST(SUBSTR(rj_code,3) AS INTEGER)`，8 位号因为数值更大自然排在后面；简中 / 繁中 RJ 同样处理，空值按 0 参与排序 |
+| 2026-11-26 | 修复 NAS 部署后 `database disk image is malformed`：① 后端新增**优雅退出** —— 收到 `SIGTERM` / `SIGINT` 先 `closeDb()`（WAL checkpoint）再退出，`docker-compose.yml` 给 backend 加 `stop_grace_period: 20s`，避免容器被强杀在写事务中途；② 启动时跑一次 `PRAGMA quick_check`，库损坏会直接打明确日志而不是等接口 500；③ README 新增「数据库损坏的恢复」：现场是 `files` 表 B 树 rowid 乱序 + 多个索引条目数不符，且 `work_tags` 有 2 条重复导致 `REINDEX` 失败，最终用「空库 + 按表 `INSERT OR REPLACE` 复制（联合主键表 `SELECT DISTINCT` 去重）」重建，`integrity_check` 恢复为 `ok`（`works` 7685 / `files` 299359 / `work_recommendations` 182793 全部保留） |
+| 2026-11-26 | 作品管理表头支持排序：文件夹 / RJ / 简中 RJ / 繁中 RJ 四列 `sortable="custom"`，列名后是 Element Plus 的两个三角形拼成的菱形箭头 —— 升序点亮上方三角、降序点亮下方三角（都用 `--accent` 主题色，未选中的一半 38% 白）。后端 `GET /api/admin/works` 新增 `sort`（`folder` / `rj` / `rj_hans` / `rj_hant`）与 `order`（`asc` / `desc`）参数；「文件夹」按**相对扫描源根目录的路径**排序（即作品文件夹名，多源路径混排也不会被盘符 / 目录前缀干扰），简繁 RJ 的空值统一按空串参与排序，都带 `rj_code` 兜底避免同值时跳动 |
+| 2026-11-26 | 设置页剩下的「看不清」一次补齐（上一轮只修了输入框）：① **分段控件**（作品卡片大小，`el-radio-button`）未选中用 `--control-fg` 文字 + 控件底色、选中用强调色底 + `--accent-fg` 文字；② `el-switch` 标签用 `--panel-fg`、未选中轨道半透明白；③ `el-progress` 百分比文字 `--panel-fg`、轨道半透明白；④ 复选框外框半透明白底 + 淡边，选中填强调色、勾色用 `--accent-fg`；⑤ 颜色选择器触发框描边提亮；⑥ 设置页内的状态标签（`el-tag`）改半透明底 + 提亮文字（success/warning/danger 各自配色），滑块轨道改半透明白、刻度文字 `--panel-muted`。以上除设置页标签/滑块（局部样式）外都在 `App.vue` 全局，其它页面同类控件一并生效 |
+| 2026-11-26 | 表单控件文字看不清（设置页源路径 / 代理 / 封面目录 / 数字框 / 色值输入）统一修掉：EP 浅色主题的控件文字是固定深灰，而控件底是「面板色 + 半透明白」，控件不透明度一低就变成灰底灰字。新增 `--control-fg` / `--control-muted` —— `useAppearance` 按「面板色 ∘ 半透明白@控件不透明度」算出**控件表面色**再 `foregroundOn` 取反（深底给浅字、浅底给深字，随不透明度滑杆自动切换）；`App.vue` 全局覆盖 `--el-input-text-color` / `--el-input-placeholder-color` / `--el-input-icon-color` 及 input / textarea / select / input-number 的文字与占位符，数字框 +/- 改成半透明白底 + 面板前景色，复选框 / 单选标签跟随 `--panel-fg`。这条也写进 `CLAUDE.md` 的反色约定 |
+| 2026-11-26 | 「移动到 / 复制到」浮层去掉出现 / 消失的放大缩小动画，与文件操作主窗口一致：`.picker-overlay` / `.picker-panel` 显式 `animation: none; transition: none`，并关掉 `el-tree` 展开的高度过渡（`.el-tree-node__children { transition: none }`）—— 之前浮层刚打开时整棵树从 0 撑开，看起来像窗口在长大 / 缩小 |
+| 2026-11-26 | 修复「移动到 / 复制到」目标选择看不清：原来是套在主对话框里的**第二层 `el-dialog`**，两层半透明玻璃 + 两层遮罩叠出来的灰底把树节点文字压到几乎不可读。现改成同一对话框内的独立浮层（`.picker-overlay` + `.picker-panel`）——面板底色固定 `#1b1e24` 不透明，标题 / 选中路径 / 目标路径统一用 `--panel-fg` / `--panel-muted`，目录树改用 SidebarIcon 文件夹图标并补齐 `color` / 悬停底色 / 当前项高亮 / 空文本色，按钮区用统一的反色按钮 + 主题色主按钮 |
+| 2026-11-26 | 按钮反色提升为**全局约定**（`App.vue` 统一覆盖）：Element Plus 是浅色主题，未指定 `type` 的 `el-button` 原本是半透明白底 + 深灰字，在深色面板上突兀且字发灰。现用一个全局选择器把所有「非语义色、非 link/text」按钮改成透明底 + `--panel-fg` 浅色字 + 淡边框，悬停 / 按下转主题色，禁用态降到 32% 白；`type="primary/success/warning/danger/info"` 的按钮保持原语义色。随之删除 `WorksAdmin` 里临时的 `.ghost-btn`，作品管理、文件操作、操作日志、设置页等所有默认按钮一次性统一（这条约定已写入 `CLAUDE.md`） |
+| 2026-11-26 | 作品管理按钮与文件操作微调：① 筛选栏「刷新」「操作日志」改为反色幽灵按钮（透明底 + 浅色字 + 淡边框，悬停转主题色），不再用 Element Plus 默认的浅色白底按钮，与深色面板 / 表格观感一致；② 文件操作树中**文件行也补上「移动」**（之前只有文件夹才有，虽然文件与文件夹都支持拖拽移动，按钮方式原先对文件不可用） |
+| 2026-11-26 | 作品管理筛选栏调整：去掉「全部社团 / 全部系列 / 全部声优」三个下拉（后端仍接受对应参数，只是 UI 不再提供），新增「简繁翻译」下拉 —— 默认不选（不筛选），可选「有简中翻译 / 有繁中翻译 / 简中或繁中（有任一）/ 简中 + 繁中都有」，后端 `GET /api/admin/works` 新增 `trans` 参数（`hans` / `hant` / `any` / `both`），用 `work_translations` 的 `zh-Hans` / `zh-Hant` 是否存在来判定 |
+| 2026-11-26 | 文件操作弹窗可用性修正：① 打开时**默认只展开作品根目录**（原来一次性展开全部，误以为默认全开），子文件夹由用户自己点开，「展开全部」按钮保留；② 连接线与操作按钮做反色处理 —— 连接线由 `--border`（#2a2e37，深色面板上几乎看不见）改为 `rgba(255,255,255,.34)`，行操作按钮由 Element Plus 默认链接色改为浅色 `--text`、悬停转主题色并加淡蓝底，展开箭头同步提亮；③ 文件图标按扩展名区分，并复用侧边栏 / 作品详情那套线性图标包（`SidebarIcon`，新增 `text` 与 `archive` 两个图标）：音乐 / 图片 / 视频 / 文本字幕与 PDF / 压缩包 / 其它，各自着色（`fs/tree?files=1` 增加 `ext` 字段） |
+| 2026-11-26 | 文件操作弹窗改为层级树 + 拖拽 + 多选下载：① 浏览器从「一级一级跳」改为一次性拿整棵树（`GET /fs/tree?files=1`）层级展示，逐级缩进并画连接线（├ / └ / │），支持按节点展开折叠与「展开全部 / 折叠全部」；② 文件与文件夹可拖拽，拖到文件夹行上即移动，悬停 600ms 自动展开折叠的目标文件夹，拖拽中高亮落点、禁止拖进自身子目录；③ 每个文件行右侧新增勾选框，工具栏「下载选中（n）」批量下载；④ 新增 `GET /fs/zip` 打包下载（文件夹 / 多选 / 整包）：浏览器无法直接下载文件夹，故用自实现的 store 模式流式 ZIP（data descriptor + CRC32，不引依赖、不占内存），单次 ≤200 项、不做 ZIP64，单文件仍直下 |
+| 2026-11-26 | 操作日志改为作品管理维度：日志不再挂在单个作品的「文件操作」弹窗里，而是在作品管理筛选栏右侧新增「操作日志」按钮，打开全库汇总列表（时间 / RJ / 文件夹 / 操作 / 源 / 目标 / 大小 / 结果 / 说明），支持按 RJ 与操作类型筛选、分页，并按当前筛选条件导出 CSV；后端接口由 `/api/admin/works/:rj/fs/logs` 改为 `GET /api/admin/file-ops` 与 `/api/admin/file-ops/export`（`file_ops` 左连 `works` 取文件夹路径），「文件操作」弹窗只保留文件浏览与改名 / 移动 / 复制 / 下载 |
+| 2026-11-26 | 作品管理改为「文件夹视角 + 文件操作」：① 表格去掉社团 / 系列 / 声优 / 评分·评论·价格四列（筛选条件保留），新增文件夹名、简中 RJ、繁中 RJ、完整路径与文件夹大小（`SUM(files.size)`，`GET /api/admin/works` 多带 `total_size` / `rj_zh_hans` / `rj_zh_hant` 三个字段）；② 新增 `file_ops` 表与 `/api/admin/works/:rj/fs/*` 一整套接口（列目录、目录树、改名、移动、复制、单文件下载、日志、CSV 导出），以作品文件夹 `RJxxxxx-声优` 为根，路径做逻辑 + `realpath` 双重越界校验；③ 前端新增 `FileOpsDialog.vue`，点「文件操作」打开，只有 X 能关（`close-on-click-modal=false`、`close-on-press-escape=false`），改名 / 移动 / 复制 / 下载都在弹窗内完成并留痕；④ 作品文件夹改名后同步 `works.folder_path`、清空 `folder_sig` 并重建 `files` 表，RJ 号不变（收藏 / 播放历史 / 推荐都按 RJ 关联） |
 | 2026-11-20 | 作品卡片 RJ 胶囊改为黑底白字（纯样式）：`WorkCard` 的 `.card-badge` 底色由主题色半透明（`--accent-tag-bg`，跟随「标签透明度」）改为固定纯黑，RJ 号文字白色不变；`FavoriteStar` 内联变体的星标由「未收藏 55% 黑空心 / 已收藏主题色实心」改为统一白色（未收藏白色空心、已收藏实心白星）。黑底白字与封面配色无关，浅色 / 深色封面上都清晰；胶囊几何、投影、点击区域（点星收藏、点 RJ 号进播放页）与其它页面不受影响 |
 | 2026-11-19 | 修复管理功能 Tab 选中胶囊在首尾两项上不居中（纯样式）：Element Plus 的 `.el-tabs--top > .el-tabs__header` 会把**首个 Tab 的 `padding-left` 与末个 Tab 的 `padding-right` 清成 0**（为了对齐外边缘），而 `.el-tabs__item` 是 `justify-content: center`，于是「作品管理」的文字被 22px 右侧内边距挤到胶囊偏左、「标签管理」偏右，中间三项正常。`AdminView.vue` 用 `.tabs :deep(.el-tabs__header .el-tabs__item:nth-child(2)), …:last-child { padding: 0 22px }` 把首尾内边距补回（特异性 5 > Element Plus 的 4，无需 `!important`），五个 Tab 的胶囊与文字左右对称；字体、颜色、圆角、底部 1px 分隔线与交互均未改动 |
 | 2026-11-18 | 修复切到图片模式（M）后「滚动加载更多」失效（纯前端）：图片模式收起卡片下半部分信息区，整页高度骤降，原本要靠滚动才加载下一页的列表可能正好缩到一屏以内，此后既没有滚动条也派发不出 `scroll` 事件，而自动补页只挂在「激活 / 列表落库 / resize」上，切换图片模式一个都不触发。现 `useViewMode` 新增 `imageModeSettleDelay()`（读 `--anim-duration` + 80ms 余量），`LibraryView` 与 `HistoryView` 监听 `imageOnly`：切换后立即补一次页，收放动画结束再校准一次（`fillViewport` 自带串行 + 幂等判断，重复调用安全）；收藏页无分页不受影响，卡片动画与样式未改动 |

@@ -18,6 +18,9 @@ services:
     ports:
       - "3000:3000"
     restart: unless-stopped
+    # 给后端留出优雅退出的时间：收到 SIGTERM 后关库（WAL checkpoint）再退出，
+    # 避免 docker stop / 重建镜像时被 10 秒默认值强杀在写事务中途。
+    stop_grace_period: 20s
 
   frontend:
     build: ./frontend

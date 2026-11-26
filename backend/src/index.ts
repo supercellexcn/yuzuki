@@ -1,7 +1,7 @@
 import express from 'express'
 import cors from 'cors'
 import { getConfig } from './config.js'
-import { getDb } from './db/connection.js'
+import { getDb, closeDb } from './db/connection.js'
 import { seedAdmin, authMiddleware } from './auth.js'
 import { authRouter } from './routes/auth.js'
 import { worksRouter } from './routes/works.js'
@@ -24,6 +24,20 @@ import { startRecommendationCalc } from './scanner/jobManager.js'
 const config = getConfig()
 getDb() // 初始化数据库
 seedAdmin() // 首次启动创建默认 admin / 123456
+
+// 启动自检：库文件损坏（多见于容器被强杀 / 掉电）时立刻打日志，
+// 而不是等某个接口返回 500 才发现。quick_check 比 integrity_check 快，够用。
+try {
+  const row = getDb().prepare('PRAGMA quick_check').get() as Record<string, unknown> | undefined
+  const result = row ? String(Object.values(row)[0] ?? '') : ''
+  if (result && result !== 'ok') {
+    console.error('[yuzuki] 数据库自检未通过，库文件可能已损坏：')
+    console.error(result)
+    console.error('[yuzuki] 处理方式见 README「数据库损坏的恢复」一节')
+  }
+} catch (e) {
+  console.error('[yuzuki] 数据库自检失败（可能已损坏）：', (e as Error).message)
+}
 
 // 首次启动 / 首次启用推荐：若已存在作品但还没有任何推荐结果，后台自动计算一次
 {
@@ -64,6 +78,19 @@ app.use('/api/recommendations', recommendationsRouter)
 app.use('/api/admin', adminRouter)
 
 app.use('/api', (_req, res) => res.status(404).json({ error: 'not found' }))
+
+// 优雅退出：docker stop / Ctrl+C 会先收到 SIGTERM/SIGINT，
+// 这里主动关库（WAL checkpoint），比被 SIGKILL 强杀安全得多。
+let closing = false
+const shutdown = (signal: string) => {
+  if (closing) return
+  closing = true
+  console.log(`[yuzuki] 收到 ${signal}，正在关闭数据库…`)
+  closeDb()
+  process.exit(0)
+}
+process.on('SIGTERM', () => shutdown('SIGTERM'))
+process.on('SIGINT', () => shutdown('SIGINT'))
 
 app.listen(config.port, () => {
   console.log(`[yuzuki] backend listening on http://0.0.0.0:${config.port}`)

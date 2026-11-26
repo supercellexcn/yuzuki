@@ -1,11 +1,11 @@
 <template>
   <div class="admin">
-    <div class="head">
+    <div class="head" v-contrast>
       <h2 class="page-title">管理功能</h2>
       <span class="hint">隐藏的作品 / 系列 / 社团 / 声优 / 标签，不会再在媒体库、搜索、播放历史中出现。</span>
     </div>
 
-    <el-tabs v-model="tab" class="tabs">
+    <el-tabs v-model="tab" class="tabs" v-contrast.top>
       <el-tab-pane label="作品管理" name="works">
         <WorksAdmin v-if="tab === 'works'" />
       </el-tab-pane>
@@ -61,10 +61,11 @@ watch(isMobile, (m) => {
   margin: 0;
   font-size: 20px;
   font-weight: 700;
+  color: var(--panel-fg);
 }
 .hint {
   font-size: 13px;
-  color: var(--muted);
+  color: var(--panel-muted);
 }
 .tabs {
   min-height: 400px;
@@ -74,7 +75,7 @@ watch(isMobile, (m) => {
   margin-bottom: 18px;
 }
 .tabs :deep(.el-tabs__nav-wrap::after) {
-  background-color: var(--border);
+  background-color: rgba(255, 255, 255, 0.12);
   height: 1px;
 }
 .tabs :deep(.el-tabs__item) {
@@ -84,7 +85,7 @@ watch(isMobile, (m) => {
   margin-right: 8px;
   font-size: 15px;
   font-weight: 600;
-  color: #b9c2cf;
+  color: var(--panel-muted);
   border-radius: 8px 8px 0 0;
   transition: color var(--anim-duration), background var(--anim-duration);
 }
@@ -96,8 +97,9 @@ watch(isMobile, (m) => {
   padding: 0 22px;
 }
 .tabs :deep(.el-tabs__item:hover) {
-  color: var(--text);
-  background: rgba(34, 38, 45, 0.65);
+  color: var(--panel-fg);
+  /* 中性叠加色：浅色壁纸与深色壁纸上都能看出悬停 */
+  background: rgba(127, 127, 127, 0.18);
 }
 .tabs :deep(.el-tabs__item.is-active) {
   color: var(--accent);

@@ -1,6 +1,6 @@
 <template>
   <div class="admin-list">
-    <div class="toolbar">
+    <div class="toolbar" v-contrast>
       <el-input
         v-model="kw"
         :placeholder="'搜索' + title"
@@ -11,7 +11,7 @@
       />
     </div>
 
-    <el-table :data="paged" v-loading="loading" row-key="name" class="table">
+    <el-table v-contrast.surface :data="paged" v-loading="loading" row-key="name" class="table">
       <el-table-column :label="title" prop="name" min-width="240" show-overflow-tooltip />
       <el-table-column label="作品数" prop="count" width="110" />
       <el-table-column label="状态" width="90">
@@ -30,7 +30,7 @@
     </el-table>
     <div v-if="!loading && !paged.length" class="empty">暂无{{ title }}</div>
 
-    <div class="pager">
+    <div class="pager" v-contrast>
       <el-pagination
         layout="total, prev, pager, next, sizes"
         :total="filtered.length"

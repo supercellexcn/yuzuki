@@ -1,6 +1,6 @@
 <template>
   <div class="settings" @focusout="onSettingsFocusOut" @mouseleave.capture="onSettingsMouseLeave">
-    <div class="settings-head">
+    <div class="settings-head" v-contrast>
       <h2>应用设置</h2>
       <button
         type="button"
@@ -35,7 +35,7 @@
           v-show="!isMobile || activeSection === 'media'"
           class="settings-section span-2"
         >
-          <div class="card">
+          <div class="card" v-contrast.surface>
             <div class="card-head">
               <div class="card-title">媒体库与扫描</div>
               <div class="card-desc">源路径、扫描范围与并发；扫描任务状态就地显示在本卡底部。</div>
@@ -141,7 +141,7 @@
           v-show="!isMobile || activeSection === 'fetch'"
           class="settings-section"
         >
-          <div class="card">
+          <div class="card" v-contrast.surface>
             <div class="card-head">
               <div class="card-title">抓取与封面</div>
               <div class="card-desc">网络代理、DLsite 页面模板、封面缓存目录与默认封面。</div>
@@ -249,7 +249,7 @@
           v-show="!isMobile || activeSection === 'browse'"
           class="settings-section"
         >
-          <div class="card">
+          <div class="card" v-contrast.surface>
             <div class="card-head">
               <div class="card-title">浏览与播放</div>
               <div class="card-desc">分页数量、快进步长与作品卡片密度。</div>
@@ -312,7 +312,7 @@
           v-show="!isMobile || activeSection === 'theme'"
           class="settings-section span-2"
         >
-          <div class="card">
+          <div class="card" v-contrast.surface>
             <div class="card-head">
               <div class="card-title">外观 · 配色</div>
               <div class="card-desc">
@@ -358,7 +358,7 @@
           v-show="!isMobile || activeSection === 'material'"
           class="settings-section span-2"
         >
-          <div class="card">
+          <div class="card" v-contrast.surface>
             <div class="card-head">
               <div class="card-title">外观 · 材质与动效</div>
               <div class="card-desc">
@@ -550,7 +550,7 @@
           v-show="!isMobile || activeSection === 'recommend'"
           class="settings-section"
         >
-          <div class="card">
+          <div class="card" v-contrast.surface>
             <div class="card-head">
               <div class="card-title">相关推荐</div>
               <div class="card-desc">作品详情页的相关作品推荐，可手动触发重新计算。</div>
@@ -615,7 +615,7 @@
           v-show="!isMobile || activeSection === 'maintain'"
           class="settings-section"
         >
-          <div class="card danger-card">
+          <div class="card danger-card" v-contrast.surface>
             <div class="card-head">
               <div class="card-title">维护</div>
               <div class="card-desc">
@@ -1892,5 +1892,39 @@ function resetThemeColors() {
   .anim-ctrl {
     justify-content: flex-start;
   }
+}
+
+/*
+ * 设置页里的 EP 状态标签与滑块：浅色主题给的是「浅底 + 彩字」，
+ * 压在深色卡片上会发白、看不出状态；这里统一成半透明底 + 提亮文字。
+ * （按钮 / 输入框 / 分段控件 / 开关 / 进度条已由 App.vue 的全局反色覆盖）
+ */
+.settings :deep(.el-tag) {
+  --el-tag-bg-color: rgba(255, 255, 255, 0.08);
+  --el-tag-border-color: rgba(255, 255, 255, 0.18);
+  --el-tag-text-color: var(--panel-fg);
+  --el-tag-hover-color: var(--accent);
+}
+.settings :deep(.el-tag--success) {
+  --el-tag-bg-color: rgba(103, 194, 58, 0.16);
+  --el-tag-border-color: rgba(103, 194, 58, 0.34);
+  --el-tag-text-color: #9be072;
+}
+.settings :deep(.el-tag--warning) {
+  --el-tag-bg-color: rgba(230, 162, 60, 0.16);
+  --el-tag-border-color: rgba(230, 162, 60, 0.34);
+  --el-tag-text-color: #f2c078;
+}
+.settings :deep(.el-tag--danger) {
+  --el-tag-bg-color: rgba(245, 108, 108, 0.16);
+  --el-tag-border-color: rgba(245, 108, 108, 0.34);
+  --el-tag-text-color: #ff9b9b;
+}
+.settings :deep(.el-slider) {
+  --el-slider-runway-bg-color: rgba(255, 255, 255, 0.16);
+  --el-slider-stop-bg-color: rgba(255, 255, 255, 0.55);
+}
+.settings :deep(.el-slider__marks-text) {
+  color: var(--panel-muted);
 }
 </style>

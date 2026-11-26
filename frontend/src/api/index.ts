@@ -28,6 +28,10 @@ import type {
   AdminTagFilter,
   HiddenType,
   WallpaperKind,
+  FsListResponse,
+  FsDirNode,
+  FsNode,
+  FileOpsResponse,
 } from './types'
 
 const TOKEN_KEY = 'yuzuki_token'
@@ -326,12 +330,15 @@ export function mediaUrl(rj: string, fileId: number): string {
 // ---- 管理功能 ----
 export async function getAdminWorks(params: {
   q?: string
-  circle?: string
-  actor?: string
-  series?: string
   tag?: string
   /** 逗号分隔的缺失项，命中「缺任意一项」的作品 */
   missing?: string
+  /** 简繁翻译筛选：hans | hant | any | both（不传 = 不筛选） */
+  trans?: string
+  /** 排序字段：folder | rj | rj_hans | rj_hant（不传 = 最近入库优先） */
+  sort?: string
+  /** 排序方向：asc | desc */
+  order?: 'asc' | 'desc'
   page?: number
   pageSize?: number
 }): Promise<AdminWorksResponse> {
@@ -373,6 +380,68 @@ export async function addWorkTag(rj: string, name: string): Promise<{ ok: boolea
 export async function removeWorkTag(rj: string, name: string, category: string): Promise<{ ok: boolean }> {
   const { data } = await http.delete(`/admin/works/${rj}/tags`, { params: { name, category } })
   return data
+}
+
+// ---- 文件操作（作品文件夹内） ----
+export async function fsList(rj: string, rel = ''): Promise<FsListResponse> {
+  const { data } = await http.get(`/admin/works/${rj}/fs`, { params: { path: rel } })
+  return data
+}
+
+export async function fsDirTree(rj: string): Promise<{ root_name: string; children: FsDirNode[] }> {
+  const { data } = await http.get(`/admin/works/${rj}/fs/tree`)
+  return data
+}
+
+/** 完整层级树（含文件、大小与修改时间）：文件操作弹窗一次拿到整棵树 */
+export async function fsFullTree(rj: string): Promise<{ root_name: string; children: FsNode[] }> {
+  const { data } = await http.get(`/admin/works/${rj}/fs/tree`, { params: { files: 1 } })
+  return data
+}
+
+/** 打包下载（文件 / 文件夹 / 多选）：浏览器无法直接下载文件夹，统一走 zip */
+export function fsZipUrl(rj: string, rels: string[]): string {
+  const q = new URLSearchParams()
+  for (const rel of rels) q.append('path', rel)
+  return authedUrl(`/api/admin/works/${rj}/fs/zip?${q.toString()}`)
+}
+
+export async function fsRename(rj: string, rel: string, name: string): Promise<{ ok: boolean; path: string }> {
+  const { data } = await http.post(`/admin/works/${rj}/fs/rename`, { path: rel, name })
+  return data
+}
+
+export async function fsMove(rj: string, rel: string, target: string): Promise<{ ok: boolean; path: string }> {
+  const { data } = await http.post(`/admin/works/${rj}/fs/move`, { path: rel, target })
+  return data
+}
+
+export async function fsCopy(rj: string, rel: string, target: string): Promise<{ ok: boolean; path: string }> {
+  const { data } = await http.post(`/admin/works/${rj}/fs/copy`, { path: rel, target })
+  return data
+}
+
+export function fsDownloadUrl(rj: string, rel: string): string {
+  return authedUrl(`/api/admin/works/${rj}/fs/download?path=${encodeURIComponent(rel)}`)
+}
+
+/** 作品管理「操作日志」（全库）：可按 RJ / 操作类型筛选，分页返回 */
+export async function getFileOps(params: {
+  rj?: string
+  op?: string
+  page?: number
+  pageSize?: number
+}): Promise<FileOpsResponse> {
+  const { data } = await http.get('/admin/file-ops', { params })
+  return data
+}
+
+export function fileOpsExportUrl(params: { rj?: string; op?: string } = {}): string {
+  const q = new URLSearchParams()
+  if (params.rj) q.set('rj', params.rj)
+  if (params.op) q.set('op', params.op)
+  const qs = q.toString()
+  return authedUrl(`/api/admin/file-ops/export${qs ? `?${qs}` : ''}`)
 }
 
 export async function getAdminSeries(): Promise<AdminSeries[]> {
