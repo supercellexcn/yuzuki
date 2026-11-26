@@ -496,37 +496,43 @@ function onRecPointerDown(e: PointerEvent) {
   gap: 8px;
   flex-wrap: wrap;
 }
-/* 移动端信息折叠条：整条长方形按钮，中间三个点；展开 / 收起有高度动画 */
+/* 移动端信息折叠条：一整条横向分隔线，中间三个小点（左右线条由 ::before / ::after 撑开） */
 .meta-toggle {
   width: 100%;
-  height: 26px;
+  height: 16px;
   display: flex;
   align-items: center;
-  justify-content: center;
+  gap: 8px;
   padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.035);
-  /* 顶部一条极淡的内高光，让这条横条看起来是一块薄玻璃而不是实心色块 */
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  border: none;
+  background: none;
   color: var(--panel-muted);
   cursor: pointer;
-  transition: border-color var(--anim-duration) ease, background var(--anim-duration) ease,
-    color var(--anim-duration) ease;
+}
+.meta-toggle::before,
+.meta-toggle::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+  transition: background var(--anim-duration) ease;
 }
 .meta-toggle:hover {
-  border-color: var(--accent);
-  background: var(--accent-soft);
   color: var(--accent);
+}
+.meta-toggle:hover::before,
+.meta-toggle:hover::after {
+  background: var(--accent);
 }
 .meta-toggle .dots {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 3px;
+  flex: none;
 }
 .meta-toggle .dots i {
-  width: 4px;
-  height: 4px;
+  width: 3px;
+  height: 3px;
   border-radius: 50%;
   background: currentColor;
 }
