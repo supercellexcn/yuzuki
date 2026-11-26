@@ -430,6 +430,15 @@ html.has-acrylic .el-table {
   --el-table-row-hover-bg-color: rgba(255, 255, 255, 0.06);
 }
 /*
+ * Element Plus 会给整张表格补一条 1px 底边框（`.el-table__inner-wrapper::before`，
+ * 颜色取浅色主题的 --el-table-border-color ≈ #ebeef5）。压在深色毛玻璃上就是一条
+ * 突兀的白线，而且表头顶部没有对称的线，上下看着不对等。行之间本就有 1px 分隔线，
+ * 这条纯装饰的底边框去掉。
+ */
+.el-table .el-table__inner-wrapper::before {
+  display: none;
+}
+/*
  * 全站默认按钮反色（项目级约定，不要在组件里重复定义）：
  * EP 走的是浅色主题，未指定 type 的按钮默认是「半透明白底 + 深灰字」，
  * 压在深色面板 / 深色表格上会突兀、字也发灰。这里把所有非语义色按钮统一成
