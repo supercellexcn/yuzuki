@@ -335,6 +335,10 @@ export async function getAdminWorks(params: {
   missing?: string
   /** 简繁翻译筛选：hans | hant | any | both（不传 = 不筛选） */
   trans?: string
+  /** 排序字段：folder | rj | rj_hans | rj_hant（不传 = 最近入库优先） */
+  sort?: string
+  /** 排序方向：asc | desc */
+  order?: 'asc' | 'desc'
   page?: number
   pageSize?: number
 }): Promise<AdminWorksResponse> {

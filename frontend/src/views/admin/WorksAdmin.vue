@@ -47,7 +47,7 @@
     </div>
 
     <!-- 表格 -->
-    <el-table :data="items" v-loading="loading" size="default" row-key="id" class="table">
+    <el-table :data="items" v-loading="loading" size="default" row-key="id" class="table" @sort-change="onSortChange">
       <el-table-column label="封面" width="64">
         <template #default="{ row }">
           <img
@@ -59,14 +59,14 @@
           <div v-else class="no-cover">{{ row.rj_code }}</div>
         </template>
       </el-table-column>
-      <el-table-column label="文件夹" min-width="220" show-overflow-tooltip>
+      <el-table-column label="文件夹" prop="folder_name" sortable="custom" min-width="220" show-overflow-tooltip>
         <template #default="{ row }">{{ folderName(row.folder_path) }}</template>
       </el-table-column>
-      <el-table-column label="RJ" prop="rj_code" width="110" />
-      <el-table-column label="简中 RJ" width="112">
+      <el-table-column label="RJ" prop="rj_code" sortable="custom" width="120" />
+      <el-table-column label="简中 RJ" prop="rj_zh_hans" sortable="custom" width="130">
         <template #default="{ row }">{{ row.rj_zh_hans || '—' }}</template>
       </el-table-column>
-      <el-table-column label="繁中 RJ" width="112">
+      <el-table-column label="繁中 RJ" prop="rj_zh_hant" sortable="custom" width="130">
         <template #default="{ row }">{{ row.rj_zh_hant || '—' }}</template>
       </el-table-column>
       <el-table-column label="标题" prop="title" min-width="200" show-overflow-tooltip />
@@ -208,6 +208,15 @@ const syncingRj = ref('')
 const fsVisible = ref(false)
 const fsRj = ref('')
 const logVisible = ref(false)
+/** 表头排序：folder / rj / rj_hans / rj_hant；空表示默认「最近入库优先」 */
+const SORT_KEYS: Record<string, string> = {
+  folder_name: 'folder',
+  rj_code: 'rj',
+  rj_zh_hans: 'rj_hans',
+  rj_zh_hant: 'rj_hant',
+}
+const sortKey = ref('')
+const sortOrder = ref<'asc' | 'desc' | ''>('')
 
 /** 文件夹名：取 folder_path 的最后一段（兼容 / 与 \ 两种分隔符）。 */
 function folderName(p: string): string {
@@ -311,6 +320,8 @@ async function load() {
       tag: filters.tag || undefined,
       missing: filters.missing.length ? filters.missing.join(',') : undefined,
       trans: filters.trans || undefined,
+      sort: sortKey.value || undefined,
+      order: sortOrder.value || undefined,
       page: page.value,
       pageSize: pageSize.value,
     })
@@ -324,6 +335,18 @@ async function load() {
 }
 
 function onFilterChange() {
+  page.value = 1
+  void load()
+}
+/** 表头排序：升序 = 上方三角主题色，降序 = 下方三角主题色（Element Plus 原生菱形箭头） */
+function onSortChange({ prop, order }: { prop: string; order: 'ascending' | 'descending' | null }) {
+  if (!order) {
+    sortKey.value = ''
+    sortOrder.value = ''
+  } else {
+    sortKey.value = SORT_KEYS[prop] || ''
+    sortOrder.value = order === 'ascending' ? 'asc' : 'desc'
+  }
   page.value = 1
   void load()
 }
@@ -447,6 +470,22 @@ onMounted(async () => {
 .path-cell {
   font-size: 12px;
   color: var(--muted);
+}
+/*
+ * 表头排序箭头：两个三角形拼成菱形，升序点亮上方、降序点亮下方。
+ * 未选中那一半用 38% 白，深色表头上才看得出「这是个可点的菱形」。
+ */
+.table :deep(.sort-caret.ascending) {
+  border-bottom-color: rgba(255, 255, 255, 0.38);
+}
+.table :deep(.sort-caret.descending) {
+  border-top-color: rgba(255, 255, 255, 0.38);
+}
+.table :deep(.ascending .sort-caret.ascending) {
+  border-bottom-color: var(--accent);
+}
+.table :deep(.descending .sort-caret.descending) {
+  border-top-color: var(--accent);
 }
 .missing-tag {
   margin: 0 4px 4px 0;

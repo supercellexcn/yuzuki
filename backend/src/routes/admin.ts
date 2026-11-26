@@ -97,6 +97,21 @@ adminRouter.get('/works', (req, res) => {
   const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : ''
 
   const total = (db.prepare(`SELECT COUNT(*) AS c FROM works w ${whereSql}`).get(...params) as { c: number }).c
+
+  // 排序：folder / rj / rj_hans / rj_hant，升序 asc、降序 desc；不传则保持「最近入库优先」
+  // folder 取「相对扫描源根目录」的那一段（即作品文件夹名），这样多个源路径混在一起也能按文件夹名排
+  const sortKey = String(req.query.sort || '').trim()
+  const sortOrder = String(req.query.order || 'desc').toLowerCase() === 'asc' ? 'ASC' : 'DESC'
+  const FOLDER_NAME = `CASE WHEN w.source_path != '' AND INSTR(w.folder_path, w.source_path) = 1
+      THEN SUBSTR(w.folder_path, LENGTH(w.source_path) + 2) ELSE w.folder_path END`
+  const ORDER_BY: Record<string, string> = {
+    folder: `${FOLDER_NAME} COLLATE NOCASE ${sortOrder}, w.rj_code ${sortOrder}`,
+    rj: `w.rj_code COLLATE NOCASE ${sortOrder}`,
+    rj_hans: `IFNULL(rj_zh_hans, '') COLLATE NOCASE ${sortOrder}, w.rj_code ${sortOrder}`,
+    rj_hant: `IFNULL(rj_zh_hant, '') COLLATE NOCASE ${sortOrder}, w.rj_code ${sortOrder}`,
+  }
+  const orderSql = ORDER_BY[sortKey] || 'w.added_at DESC, w.id DESC'
+
   const rows = db
     .prepare(
       `SELECT w.*, ${hiddenWorkFlag('w')},
@@ -106,9 +121,10 @@ adminRouter.get('/works', (req, res) => {
             ORDER BY wt.rj_code DESC LIMIT 1) AS rj_zh_hans,
          (SELECT wt.rj_code FROM work_translations wt
             WHERE wt.work_id = w.id AND wt.language = 'zh-Hant'
-            ORDER BY wt.rj_code DESC LIMIT 1) AS rj_zh_hant
+            ORDER BY wt.rj_code DESC LIMIT 1) AS rj_zh_hant,
+         ${FOLDER_NAME} AS folder_name
        FROM works w ${whereSql}
-       ORDER BY w.added_at DESC, w.id DESC LIMIT ? OFFSET ?`
+       ORDER BY ${orderSql} LIMIT ? OFFSET ?`
     )
     .all(...params, pageSize, offset) as Array<Record<string, unknown>>
 
