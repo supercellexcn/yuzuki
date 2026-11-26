@@ -422,6 +422,28 @@ html.has-acrylic .el-table {
   --el-table-row-hover-bg-color: rgba(255, 255, 255, 0.06);
 }
 /*
+ * 全站默认按钮反色（项目级约定，不要在组件里重复定义）：
+ * EP 走的是浅色主题，未指定 type 的按钮默认是「半透明白底 + 深灰字」，
+ * 压在深色面板 / 深色表格上会突兀、字也发灰。这里把所有非语义色按钮统一成
+ * 透明底 + 面板前景色文字 + 淡边框，悬停转主题色。
+ * 指定了 type 的按钮（primary / success / warning / danger / info）保持原语义色不变；
+ * link / text 按钮也不受影响（它们没有底色，由各自场景控制颜色）。
+ */
+.el-button:not(.el-button--primary):not(.el-button--success):not(.el-button--warning):not(.el-button--danger):not(.el-button--info):not(.is-link):not(.is-text) {
+  --el-button-bg-color: transparent;
+  --el-button-text-color: var(--panel-fg);
+  --el-button-border-color: rgba(255, 255, 255, 0.2);
+  --el-button-hover-bg-color: rgba(255, 255, 255, 0.08);
+  --el-button-hover-text-color: var(--accent);
+  --el-button-hover-border-color: var(--accent);
+  --el-button-active-bg-color: rgba(255, 255, 255, 0.12);
+  --el-button-active-text-color: var(--accent);
+  --el-button-active-border-color: var(--accent);
+  --el-button-disabled-bg-color: transparent;
+  --el-button-disabled-text-color: rgba(255, 255, 255, 0.32);
+  --el-button-disabled-border-color: rgba(255, 255, 255, 0.1);
+}
+/*
  * 全屏播放器的整屏蒙版：底色不透明度跟随面板透明度，模糊跟随面板模糊 */
 html.has-acrylic .fs-scrim {
   -webkit-backdrop-filter: var(--acrylic-filter);
