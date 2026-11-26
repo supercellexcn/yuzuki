@@ -5,6 +5,7 @@
       'sidebar-collapsed': sidebarCollapsed && !isMobile,
       'mobile-sidebar-open': mobileSidebarOpen,
       'has-player': !!player.current,
+      'fill-screen': isAdminPage,
     }"
     :style="{ '--sidebar-w': sidebarWidth }"
   >
@@ -130,7 +131,7 @@
         </div>
       </header>
 
-      <main class="content" :class="{ 'has-player': !!player.current }">
+      <main class="content" :class="{ 'has-player': !!player.current, 'fill-screen': isAdminPage }">
         <router-view v-slot="{ Component, route }">
           <keep-alive>
             <component :is="Component" v-if="route.meta.keepAlive" :key="route.name" />
@@ -176,6 +177,8 @@ const { imageOnly, toggleImageOnly } = useViewMode()
 useAppearance()
 
 const isLibrary = computed(() => route.name === 'library')
+// 管理页：整屏定高，页面本身不滚动，滚动范围收在列表区域内
+const isAdminPage = computed(() => route.path.startsWith('/admin'))
 // 登录 / 首次改密页不显示侧边栏（这些页面没有可操作的后台数据）
 const showChrome = computed(() => route.name !== 'login' && route.name !== 'change-password')
 
@@ -798,6 +801,24 @@ body {
   min-width: 0;
   display: flex;
   flex-direction: column;
+}
+/*
+ * 管理页：整屏定高。页面本身不滚动，超出部分收在「列表区域」内部滚动 ——
+ * 列表的毛玻璃容器不随页面移动，模糊结果可以复用，滚动不必每帧重采样整块背景。
+ */
+.app.fill-screen {
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+.app.fill-screen .app-main {
+  min-height: 0;
+}
+.content.fill-screen {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
 }
 /* 移动端侧边栏抽屉的遮罩 */
 .sidebar-backdrop {

@@ -50,6 +50,8 @@ watch(isMobile, (m) => {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  flex: 1;
+  min-height: 0;
 }
 .head {
   display: flex;
@@ -68,7 +70,24 @@ watch(isMobile, (m) => {
   color: var(--panel-muted);
 }
 .tabs {
-  min-height: 400px;
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+/* Tab 内容撑满剩余高度：内部列表自己定高滚动，页面不滚动 */
+.tabs :deep(.el-tabs__content) {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.tabs :deep(.el-tab-pane) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 /* 让未选中的管理板块清晰可辨，选中项用底色胶囊高亮 */
 .tabs :deep(.el-tabs__header) {

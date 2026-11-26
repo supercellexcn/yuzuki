@@ -30,41 +30,51 @@
       </el-button>
     </div>
 
-    <el-table v-contrast.surface :data="paged" v-loading="loading" row-key="id" class="table">
-      <el-table-column label="标签" prop="name" min-width="200" show-overflow-tooltip />
-      <el-table-column label="类型" width="90">
-        <template #default="{ row }">
-          <el-tag size="small" :type="row.category === CUSTOM_TAG ? 'success' : 'info'" effect="plain">
-            {{ row.category === CUSTOM_TAG ? '自定义' : '原生' }}
-          </el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column label="作品数" prop="count" width="100" />
-      <el-table-column label="状态" width="90">
-        <template #default="{ row }">
-          <el-tag v-if="row.hidden" size="small" type="danger">已隐藏</el-tag>
-          <el-tag v-else size="small" type="success">正常</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column label="操作" width="200">
-        <template #default="{ row }">
-          <el-button size="small" :type="row.hidden ? 'success' : 'warning'" @click="toggle(row)">
-            {{ row.hidden ? '取消隐藏' : '隐藏' }}
-          </el-button>
-          <el-button
-            v-if="row.category === CUSTOM_TAG && row.name !== ALL_AGES_TAG"
-            size="small"
-            type="danger"
-            plain
-            @click="remove(row)"
-          >
-            删除
-          </el-button>
-          <el-tag v-else-if="row.name === ALL_AGES_TAG" size="small" type="info" effect="plain">内置</el-tag>
-        </template>
-      </el-table-column>
-    </el-table>
-    <div v-if="!loading && !paged.length" class="empty">暂无标签</div>
+    <!-- 列表区域定高：表格自身滚动，表头与底部分页始终可见 -->
+    <div ref="tableWrap" class="table-wrap">
+      <el-table
+        v-contrast.surface
+        :data="paged"
+        v-loading="loading"
+        :height="tableHeight"
+        row-key="id"
+        class="table"
+        empty-text="暂无标签"
+      >
+        <el-table-column label="标签" prop="name" min-width="200" show-overflow-tooltip />
+        <el-table-column label="类型" width="90">
+          <template #default="{ row }">
+            <el-tag size="small" :type="row.category === CUSTOM_TAG ? 'success' : 'info'" effect="plain">
+              {{ row.category === CUSTOM_TAG ? '自定义' : '原生' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="作品数" prop="count" width="100" />
+        <el-table-column label="状态" width="90">
+          <template #default="{ row }">
+            <el-tag v-if="row.hidden" size="small" type="danger">已隐藏</el-tag>
+            <el-tag v-else size="small" type="success">正常</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="200">
+          <template #default="{ row }">
+            <el-button size="small" :type="row.hidden ? 'success' : 'warning'" @click="toggle(row)">
+              {{ row.hidden ? '取消隐藏' : '隐藏' }}
+            </el-button>
+            <el-button
+              v-if="row.category === CUSTOM_TAG && row.name !== ALL_AGES_TAG"
+              size="small"
+              type="danger"
+              plain
+              @click="remove(row)"
+            >
+              删除
+            </el-button>
+            <el-tag v-else-if="row.name === ALL_AGES_TAG" size="small" type="info" effect="plain">内置</el-tag>
+          </template>
+        </el-table-column>
+      </el-table>
+    </div>
 
     <div class="pager" v-contrast>
       <el-pagination
@@ -88,6 +98,7 @@ import { CUSTOM_TAG, ALL_AGES_TAG } from '../../api/types'
 import type { AdminTag, AdminTagFilter } from '../../api/types'
 import { useLibraryStore } from '../../stores/library'
 import { useAdminPageSize } from '../../composables/useAdminPageSize'
+import { useFillHeight } from '../../composables/useFillHeight'
 
 const lib = useLibraryStore()
 const { pageSize, setPageSize, ensureLoaded } = useAdminPageSize('tags')
@@ -98,6 +109,9 @@ const newName = ref('')
 const filter = ref<AdminTagFilter>('all')
 const kw = ref('')
 const page = ref(1)
+// 列表区域定高：表格自身滚动，表头与底部分页始终可见
+const tableWrap = ref<HTMLElement | null>(null)
+const tableHeight = useFillHeight(tableWrap)
 
 const filtered = computed(() => {
   const q = kw.value.trim().toLowerCase()
@@ -196,6 +210,12 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  flex: 1;
+  min-height: 0;
+}
+.table-wrap {
+  flex: 1;
+  min-height: 0;
 }
 .toolbar {
   display: flex;
@@ -212,10 +232,5 @@ onMounted(async () => {
 .pager {
   display: flex;
   justify-content: flex-end;
-}
-.empty {
-  padding: 30px 0;
-  text-align: center;
-  color: var(--muted);
 }
 </style>

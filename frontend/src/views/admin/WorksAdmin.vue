@@ -46,8 +46,18 @@
       <el-button @click="logVisible = true">操作日志</el-button>
     </div>
 
-    <!-- 表格 -->
-    <el-table v-contrast.surface :data="items" v-loading="loading" size="default" row-key="id" class="table" @sort-change="onSortChange">
+    <!-- 表格：高度锁定为列表区域可用高度，滚动只发生在表格内部（表头固定、分页常驻可见） -->
+    <div ref="tableWrap" class="table-wrap">
+      <el-table
+        v-contrast.surface
+        :data="items"
+        v-loading="loading"
+        :height="tableHeight"
+        size="default"
+        row-key="id"
+        class="table"
+        @sort-change="onSortChange"
+      >
       <el-table-column label="封面" width="64">
         <template #default="{ row }">
           <img
@@ -139,7 +149,8 @@
           </el-button>
         </template>
       </el-table-column>
-    </el-table>
+      </el-table>
+    </div>
 
     <!-- 分页：默认每页 20 条 -->
     <div class="pager" v-contrast>
@@ -175,6 +186,7 @@ import { CUSTOM_TAG, DL_STATUS_LABELS, MISSING_FIELD_LABELS, MISSING_FIELD_OPTIO
 import type { AdminWork, AdminTag, DlFetchStatus, MissingField } from '../../api/types'
 import { useLibraryStore } from '../../stores/library'
 import { useAdminPageSize } from '../../composables/useAdminPageSize'
+import { useFillHeight } from '../../composables/useFillHeight'
 import CoverDialog from './CoverDialog.vue'
 import TagEditDialog from './TagEditDialog.vue'
 import FileOpsDialog from './FileOpsDialog.vue'
@@ -182,6 +194,9 @@ import FileOpsLogDialog from './FileOpsLogDialog.vue'
 
 const lib = useLibraryStore()
 const { pageSize, setPageSize, ensureLoaded } = useAdminPageSize('works')
+// 列表区域定高：表格自身滚动，表头与底部分页始终可见
+const tableWrap = ref<HTMLElement | null>(null)
+const tableHeight = useFillHeight(tableWrap)
 
 const items = ref<AdminWork[]>([])
 const total = ref(0)
@@ -431,6 +446,12 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  flex: 1;
+  min-height: 0;
+}
+.table-wrap {
+  flex: 1;
+  min-height: 0;
 }
 .filters {
   display: flex;
