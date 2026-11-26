@@ -11,24 +11,34 @@
       />
     </div>
 
-    <el-table v-contrast.surface :data="paged" v-loading="loading" row-key="name" class="table">
-      <el-table-column :label="title" prop="name" min-width="240" show-overflow-tooltip />
-      <el-table-column label="作品数" prop="count" width="110" />
-      <el-table-column label="状态" width="90">
-        <template #default="{ row }">
-          <el-tag v-if="row.hidden" size="small" type="danger">已隐藏</el-tag>
-          <el-tag v-else size="small" type="success">正常</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column label="操作" width="130">
-        <template #default="{ row }">
-          <el-button size="small" :type="row.hidden ? 'success' : 'warning'" @click="toggle(row)">
-            {{ row.hidden ? '取消隐藏' : '隐藏' }}
-          </el-button>
-        </template>
-      </el-table-column>
-    </el-table>
-    <div v-if="!loading && !paged.length" class="empty">暂无{{ title }}</div>
+    <!-- 列表区域定高：表格自身滚动，表头与底部分页始终可见 -->
+    <div ref="tableWrap" class="table-wrap">
+      <el-table
+        v-contrast.surface
+        :data="paged"
+        v-loading="loading"
+        :height="tableHeight"
+        row-key="name"
+        class="table"
+        :empty-text="'暂无' + title"
+      >
+        <el-table-column :label="title" prop="name" min-width="240" show-overflow-tooltip />
+        <el-table-column label="作品数" prop="count" width="110" />
+        <el-table-column label="状态" width="90">
+          <template #default="{ row }">
+            <el-tag v-if="row.hidden" size="small" type="danger">已隐藏</el-tag>
+            <el-tag v-else size="small" type="success">正常</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="130">
+          <template #default="{ row }">
+            <el-button size="small" :type="row.hidden ? 'success' : 'warning'" @click="toggle(row)">
+              {{ row.hidden ? '取消隐藏' : '隐藏' }}
+            </el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+    </div>
 
     <div class="pager" v-contrast>
       <el-pagination
@@ -51,6 +61,7 @@ import { getAdminSeries, getAdminCircles, getAdminActors, setHidden } from '../.
 import type { HiddenType } from '../../api/types'
 import { useLibraryStore } from '../../stores/library'
 import { useAdminPageSize, type AdminSection } from '../../composables/useAdminPageSize'
+import { useFillHeight } from '../../composables/useFillHeight'
 
 const props = defineProps<{ type: 'series' | 'circle' | 'actor'; title: string }>()
 
@@ -62,6 +73,9 @@ const items = ref<Array<{ name: string; count: number; hidden: boolean }>>([])
 const loading = ref(false)
 const kw = ref('')
 const page = ref(1)
+// 列表区域定高：表格自身滚动，表头与底部分页始终可见
+const tableWrap = ref<HTMLElement | null>(null)
+const tableHeight = useFillHeight(tableWrap)
 
 const loaders: Record<string, () => Promise<Array<{ name: string; count: number; hidden: boolean }>>> = {
   series: getAdminSeries,
@@ -126,6 +140,12 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  flex: 1;
+  min-height: 0;
+}
+.table-wrap {
+  flex: 1;
+  min-height: 0;
 }
 .toolbar {
   display: flex;
@@ -138,10 +158,5 @@ onMounted(async () => {
 .pager {
   display: flex;
   justify-content: flex-end;
-}
-.empty {
-  padding: 30px 0;
-  text-align: center;
-  color: var(--muted);
 }
 </style>

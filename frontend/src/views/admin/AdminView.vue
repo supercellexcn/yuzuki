@@ -50,6 +50,8 @@ watch(isMobile, (m) => {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  flex: 1;
+  min-height: 0;
 }
 .head {
   display: flex;
@@ -68,7 +70,24 @@ watch(isMobile, (m) => {
   color: var(--panel-muted);
 }
 .tabs {
-  min-height: 400px;
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+/* Tab 内容撑满剩余高度：内部列表自己定高滚动，页面不滚动 */
+.tabs :deep(.el-tabs__content) {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.tabs :deep(.el-tab-pane) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 /* 让未选中的管理板块清晰可辨，选中项用底色胶囊高亮 */
 .tabs :deep(.el-tabs__header) {
@@ -108,5 +127,23 @@ watch(isMobile, (m) => {
 }
 .tabs :deep(.el-tabs__active-bar) {
   display: none;
+}
+</style>
+
+<!--
+  分页间距：Element Plus 默认页码之间没有外边距、页码与「下一页」箭头也紧贴，
+  读起来挤成一团。这里整体拉开，只作用于 .admin 内部，不影响其他页面的分页。
+-->
+<style>
+.admin .el-pagination {
+  --el-pagination-item-gap: 10px;
+  /* 页码/翻页按钮的圆角跟旁边的「每页条数」下拉一致（EP 默认只有 2px） */
+  --el-pagination-border-radius: var(--el-border-radius-base);
+}
+.admin .el-pagination .el-pager {
+  margin: 0 4px;
+}
+.admin .el-pagination .el-pager li {
+  margin: 0 2px;
 }
 </style>

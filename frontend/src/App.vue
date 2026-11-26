@@ -5,6 +5,7 @@
       'sidebar-collapsed': sidebarCollapsed && !isMobile,
       'mobile-sidebar-open': mobileSidebarOpen,
       'has-player': !!player.current,
+      'fill-screen': isAdminPage,
     }"
     :style="{ '--sidebar-w': sidebarWidth }"
   >
@@ -130,7 +131,7 @@
         </div>
       </header>
 
-      <main class="content" :class="{ 'has-player': !!player.current }">
+      <main class="content" :class="{ 'has-player': !!player.current, 'fill-screen': isAdminPage }">
         <router-view v-slot="{ Component, route }">
           <keep-alive>
             <component :is="Component" v-if="route.meta.keepAlive" :key="route.name" />
@@ -176,6 +177,8 @@ const { imageOnly, toggleImageOnly } = useViewMode()
 useAppearance()
 
 const isLibrary = computed(() => route.name === 'library')
+// 管理页：整屏定高，页面本身不滚动，滚动范围收在列表区域内
+const isAdminPage = computed(() => route.path.startsWith('/admin'))
 // 登录 / 首次改密页不显示侧边栏（这些页面没有可操作的后台数据）
 const showChrome = computed(() => route.name !== 'login' && route.name !== 'change-password')
 
@@ -425,6 +428,15 @@ html.has-acrylic .el-table {
   --el-table-header-bg-color: transparent;
   /* 悬停态改半透明叠加，避免一块不透明色盖住毛玻璃 */
   --el-table-row-hover-bg-color: rgba(255, 255, 255, 0.06);
+}
+/*
+ * Element Plus 会给整张表格补一条 1px 底边框（`.el-table__inner-wrapper::before`，
+ * 颜色取浅色主题的 --el-table-border-color ≈ #ebeef5）。压在深色毛玻璃上就是一条
+ * 突兀的白线，而且表头顶部没有对称的线，上下看着不对等。行之间本就有 1px 分隔线，
+ * 这条纯装饰的底边框去掉。
+ */
+.el-table .el-table__inner-wrapper::before {
+  display: none;
 }
 /*
  * 全站默认按钮反色（项目级约定，不要在组件里重复定义）：
@@ -798,6 +810,24 @@ body {
   min-width: 0;
   display: flex;
   flex-direction: column;
+}
+/*
+ * 管理页：整屏定高。页面本身不滚动，超出部分收在「列表区域」内部滚动 ——
+ * 列表的毛玻璃容器不随页面移动，模糊结果可以复用，滚动不必每帧重采样整块背景。
+ */
+.app.fill-screen {
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+.app.fill-screen .app-main {
+  min-height: 0;
+}
+.content.fill-screen {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
 }
 /* 移动端侧边栏抽屉的遮罩 */
 .sidebar-backdrop {
