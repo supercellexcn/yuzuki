@@ -1893,4 +1893,38 @@ function resetThemeColors() {
     justify-content: flex-start;
   }
 }
+
+/*
+ * 设置页里的 EP 状态标签与滑块：浅色主题给的是「浅底 + 彩字」，
+ * 压在深色卡片上会发白、看不出状态；这里统一成半透明底 + 提亮文字。
+ * （按钮 / 输入框 / 分段控件 / 开关 / 进度条已由 App.vue 的全局反色覆盖）
+ */
+.settings :deep(.el-tag) {
+  --el-tag-bg-color: rgba(255, 255, 255, 0.08);
+  --el-tag-border-color: rgba(255, 255, 255, 0.18);
+  --el-tag-text-color: var(--panel-fg);
+  --el-tag-hover-color: var(--accent);
+}
+.settings :deep(.el-tag--success) {
+  --el-tag-bg-color: rgba(103, 194, 58, 0.16);
+  --el-tag-border-color: rgba(103, 194, 58, 0.34);
+  --el-tag-text-color: #9be072;
+}
+.settings :deep(.el-tag--warning) {
+  --el-tag-bg-color: rgba(230, 162, 60, 0.16);
+  --el-tag-border-color: rgba(230, 162, 60, 0.34);
+  --el-tag-text-color: #f2c078;
+}
+.settings :deep(.el-tag--danger) {
+  --el-tag-bg-color: rgba(245, 108, 108, 0.16);
+  --el-tag-border-color: rgba(245, 108, 108, 0.34);
+  --el-tag-text-color: #ff9b9b;
+}
+.settings :deep(.el-slider) {
+  --el-slider-runway-bg-color: rgba(255, 255, 255, 0.16);
+  --el-slider-stop-bg-color: rgba(255, 255, 255, 0.55);
+}
+.settings :deep(.el-slider__marks-text) {
+  color: var(--panel-muted);
+}
 </style>

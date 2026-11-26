@@ -362,6 +362,7 @@ docker compose up -d --build                             # ← 必须带 --build
 
 | 日期 | 改动 |
 | --- | --- |
+| 2026-11-26 | 设置页剩下的「看不清」一次补齐（上一轮只修了输入框）：① **分段控件**（作品卡片大小，`el-radio-button`）未选中用 `--control-fg` 文字 + 控件底色、选中用强调色底 + `--accent-fg` 文字；② `el-switch` 标签用 `--panel-fg`、未选中轨道半透明白；③ `el-progress` 百分比文字 `--panel-fg`、轨道半透明白；④ 复选框外框半透明白底 + 淡边，选中填强调色、勾色用 `--accent-fg`；⑤ 颜色选择器触发框描边提亮；⑥ 设置页内的状态标签（`el-tag`）改半透明底 + 提亮文字（success/warning/danger 各自配色），滑块轨道改半透明白、刻度文字 `--panel-muted`。以上除设置页标签/滑块（局部样式）外都在 `App.vue` 全局，其它页面同类控件一并生效 |
 | 2026-11-26 | 表单控件文字看不清（设置页源路径 / 代理 / 封面目录 / 数字框 / 色值输入）统一修掉：EP 浅色主题的控件文字是固定深灰，而控件底是「面板色 + 半透明白」，控件不透明度一低就变成灰底灰字。新增 `--control-fg` / `--control-muted` —— `useAppearance` 按「面板色 ∘ 半透明白@控件不透明度」算出**控件表面色**再 `foregroundOn` 取反（深底给浅字、浅底给深字，随不透明度滑杆自动切换）；`App.vue` 全局覆盖 `--el-input-text-color` / `--el-input-placeholder-color` / `--el-input-icon-color` 及 input / textarea / select / input-number 的文字与占位符，数字框 +/- 改成半透明白底 + 面板前景色，复选框 / 单选标签跟随 `--panel-fg`。这条也写进 `CLAUDE.md` 的反色约定 |
 | 2026-11-26 | 「移动到 / 复制到」浮层去掉出现 / 消失的放大缩小动画，与文件操作主窗口一致：`.picker-overlay` / `.picker-panel` 显式 `animation: none; transition: none`，并关掉 `el-tree` 展开的高度过渡（`.el-tree-node__children { transition: none }`）—— 之前浮层刚打开时整棵树从 0 撑开，看起来像窗口在长大 / 缩小 |
 | 2026-11-26 | 修复「移动到 / 复制到」目标选择看不清：原来是套在主对话框里的**第二层 `el-dialog`**，两层半透明玻璃 + 两层遮罩叠出来的灰底把树节点文字压到几乎不可读。现改成同一对话框内的独立浮层（`.picker-overlay` + `.picker-panel`）——面板底色固定 `#1b1e24` 不透明，标题 / 选中路径 / 目标路径统一用 `--panel-fg` / `--panel-muted`，目录树改用 SidebarIcon 文件夹图标并补齐 `color` / 悬停底色 / 当前项高亮 / 空文本色，按钮区用统一的反色按钮 + 主题色主按钮 |

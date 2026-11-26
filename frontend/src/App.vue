@@ -320,6 +320,8 @@ function scrollToTop() {
   /* 输入类控件的文字色：由 useAppearance 按「控件表面色」取反后覆盖 */
   --control-fg: #e8ebf0;
   --control-muted: rgba(232, 235, 240, 0.55);
+  /* 强调色底上的前景色（选中态文字 / 图标）：由 useAppearance 按强调色取反后覆盖 */
+  --accent-fg: #0b0e12;
 
   /* ---- 外观变量（由 composables/useAppearance.ts 按设置覆盖）---- */
   --wallpaper-image: none;
@@ -499,6 +501,57 @@ html.has-acrylic .el-table {
 .el-checkbox__label,
 .el-radio__label {
   color: var(--panel-fg);
+}
+/*
+ * 分段控件（设置里的「作品卡片大小」）、开关、进度条、复选框外框同样是
+ * EP 浅色主题的浅底深字，深色面板上一样看不清，统一走反色：
+ * - 分段控件未选中：控件底色 + --control-fg 文字；选中：强调色底 + --accent-fg 文字
+ * - 开关未选中轨道、进度条轨道改成半透明白，百分比文字用 --panel-fg
+ * - 复选框外框半透明白底 + 淡边，选中填强调色、勾用 --accent-fg
+ */
+.el-radio-button__inner {
+  background: var(--el-fill-color-blank);
+  color: var(--control-fg);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: none;
+  font-weight: 500;
+}
+.el-radio-button__inner:hover {
+  color: var(--accent);
+}
+.el-radio-button__original-radio:checked + .el-radio-button__inner {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+  box-shadow: -1px 0 0 0 var(--accent);
+}
+.el-switch__label {
+  color: var(--panel-fg);
+}
+.el-switch:not(.is-checked) .el-switch__core {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: transparent;
+}
+.el-progress__text {
+  color: var(--panel-fg);
+}
+.el-progress-bar__outer {
+  background: rgba(255, 255, 255, 0.12);
+}
+.el-checkbox__inner {
+  background-color: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+.el-checkbox__input.is-checked .el-checkbox__inner,
+.el-checkbox__input.is-indeterminate .el-checkbox__inner {
+  background-color: var(--accent);
+  border-color: var(--accent);
+}
+.el-checkbox__input.is-checked .el-checkbox__inner::after {
+  border-color: var(--accent-fg);
+}
+.el-color-picker__trigger {
+  border-color: rgba(255, 255, 255, 0.18);
 }
 /*
  * 全屏播放器的整屏蒙版：底色不透明度跟随面板透明度，模糊跟随面板模糊 */
