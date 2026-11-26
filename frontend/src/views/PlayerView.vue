@@ -14,63 +14,54 @@
           </div>
           <div class="info">
             <h1 class="title">{{ work.title || work.rj_code }}</h1>
-            <!-- 移动端：社团～价格 这一段默认折叠，点标题行展开；桌面端始终展开 -->
+            <!-- 移动端：社团～价格 这一段默认折叠，点下方三点条展开；桌面端始终展开 -->
             <button
               v-if="isMobile"
               type="button"
               class="meta-toggle"
               :aria-expanded="metaOpen"
+              :title="metaOpen ? '收起作品信息' : '展开作品信息'"
               @click="metaOpen = !metaOpen"
             >
-              <span>作品信息</span>
-              <svg
-                viewBox="0 0 24 24"
-                :class="{ open: metaOpen }"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="m6 9 6 6 6-6" />
-              </svg>
+              <span class="dots" aria-hidden="true"><i /><i /><i /></span>
             </button>
-            <div v-show="!isMobile || metaOpen" class="meta-block">
-              <div class="meta-row clickable" v-if="work.circle" @click="goCircle(work.circle)">
-                <span class="label">社团</span><span class="value">{{ work.circle }}</span>
-                <el-tag
-                  size="small"
-                  class="fav-tag"
-                  @click.stop="fav('circle', work.circle)"
-                  >{{ favorites.isFav('circle', work.circle) ? '−' : '+' }}</el-tag
-                >
-              </div>
-              <div class="meta-row" v-if="work.release_date">
-                <span class="label">发售日</span>{{ work.release_date }}
-              </div>
-              <div class="meta-row clickable" v-if="work.series" @click="goSeries(work.series)">
-                <span class="label">系列</span><span class="value">{{ work.series }}</span>
-              </div>
-              <div class="meta-row" v-if="work.sales_count != null">
-                <span class="label">销量</span>{{ work.sales_count.toLocaleString() }}
-              </div>
-              <!-- 评分：rating 为 null 表示没抓到（不显示）；0 表示确实没有评分 -->
-              <div class="meta-row" v-if="work.rating != null">
-                <span class="label">评分</span>
-                <template v-if="work.rating > 0">
-                  <span class="rating">
-                    <span class="rating-star">★</span>{{ formatRating(work.rating) }}
-                  </span>
-                  <span v-if="work.rating_count != null" class="rating-note">{{
-                    formatRatingNote(work.rating_count)
-                  }}</span>
-                </template>
-                <span v-else class="rating-note">暂无评分</span>
-              </div>
-              <!-- 价格：null 表示没抓到（不显示）；0 表示确实免费 -->
-              <div class="meta-row" v-if="work.price != null">
-                <span class="label">价格</span>{{ formatPrice(work.price) }}
+            <div class="meta-collapse" :class="{ open: !isMobile || metaOpen }">
+              <div class="meta-block">
+                <div class="meta-row clickable" v-if="work.circle" @click="goCircle(work.circle)">
+                  <span class="label">社团</span><span class="value">{{ work.circle }}</span>
+                  <el-tag
+                    size="small"
+                    class="fav-tag"
+                    @click.stop="fav('circle', work.circle)"
+                    >{{ favorites.isFav('circle', work.circle) ? '−' : '+' }}</el-tag
+                  >
+                </div>
+                <div class="meta-row" v-if="work.release_date">
+                  <span class="label">发售日</span>{{ work.release_date }}
+                </div>
+                <div class="meta-row clickable" v-if="work.series" @click="goSeries(work.series)">
+                  <span class="label">系列</span><span class="value">{{ work.series }}</span>
+                </div>
+                <div class="meta-row" v-if="work.sales_count != null">
+                  <span class="label">销量</span>{{ work.sales_count.toLocaleString() }}
+                </div>
+                <!-- 评分：rating 为 null 表示没抓到（不显示）；0 表示确实没有评分 -->
+                <div class="meta-row" v-if="work.rating != null">
+                  <span class="label">评分</span>
+                  <template v-if="work.rating > 0">
+                    <span class="rating">
+                      <span class="rating-star">★</span>{{ formatRating(work.rating) }}
+                    </span>
+                    <span v-if="work.rating_count != null" class="rating-note">{{
+                      formatRatingNote(work.rating_count)
+                    }}</span>
+                  </template>
+                  <span v-else class="rating-note">暂无评分</span>
+                </div>
+                <!-- 价格：null 表示没抓到（不显示）；0 表示确实免费 -->
+                <div class="meta-row" v-if="work.price != null">
+                  <span class="label">价格</span>{{ formatPrice(work.price) }}
+                </div>
               </div>
             </div>
             <div class="meta-row" v-if="work.actors.length">
@@ -505,31 +496,54 @@ function onRecPointerDown(e: PointerEvent) {
   gap: 8px;
   flex-wrap: wrap;
 }
-/* 移动端信息折叠开关：与字段行同风格的低调文字按钮，右侧箭头指示展开状态 */
+/* 移动端信息折叠条：整条长方形按钮，中间三个点；展开 / 收起有高度动画 */
 .meta-toggle {
-  align-self: flex-start;
-  display: inline-flex;
+  width: 100%;
+  height: 26px;
+  display: flex;
   align-items: center;
-  gap: 4px;
+  justify-content: center;
   padding: 0;
-  border: none;
-  background: none;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.035);
+  /* 顶部一条极淡的内高光，让这条横条看起来是一块薄玻璃而不是实心色块 */
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
   color: var(--panel-muted);
-  font-family: inherit;
-  font-size: 13px;
   cursor: pointer;
-  transition: color var(--anim-duration);
+  transition: border-color var(--anim-duration) ease, background var(--anim-duration) ease,
+    color var(--anim-duration) ease;
 }
 .meta-toggle:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
   color: var(--accent);
 }
-.meta-toggle svg {
-  width: 14px;
-  height: 14px;
-  transition: transform var(--anim-duration) ease;
+.meta-toggle .dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
-.meta-toggle svg.open {
-  transform: rotate(180deg);
+.meta-toggle .dots i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+/* 展开 / 收起：grid-template-rows 0fr ↔ 1fr，不需要固定高度也能平滑过渡 */
+.meta-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows var(--anim-duration) ease, opacity var(--anim-duration) ease;
+}
+.meta-collapse.open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.meta-collapse > .meta-block {
+  overflow: hidden;
+  min-height: 0;
 }
 /* 折叠块：内部字段行间距与 .info 保持一致 */
 .meta-block {
