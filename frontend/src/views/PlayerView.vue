@@ -14,40 +14,64 @@
           </div>
           <div class="info">
             <h1 class="title">{{ work.title || work.rj_code }}</h1>
-            <div class="meta-row clickable" v-if="work.circle" @click="goCircle(work.circle)">
-              <span class="label">社团</span><span class="value">{{ work.circle }}</span>
-              <el-tag
-                size="small"
-                class="fav-tag"
-                @click.stop="fav('circle', work.circle)"
-                >{{ favorites.isFav('circle', work.circle) ? '−' : '+' }}</el-tag
+            <!-- 移动端：社团～价格 这一段默认折叠，点标题行展开；桌面端始终展开 -->
+            <button
+              v-if="isMobile"
+              type="button"
+              class="meta-toggle"
+              :aria-expanded="metaOpen"
+              @click="metaOpen = !metaOpen"
+            >
+              <span>作品信息</span>
+              <svg
+                viewBox="0 0 24 24"
+                :class="{ open: metaOpen }"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
               >
-            </div>
-            <div class="meta-row" v-if="work.release_date">
-              <span class="label">发售日</span>{{ work.release_date }}
-            </div>
-            <div class="meta-row clickable" v-if="work.series" @click="goSeries(work.series)">
-              <span class="label">系列</span><span class="value">{{ work.series }}</span>
-            </div>
-            <div class="meta-row" v-if="work.sales_count != null">
-              <span class="label">销量</span>{{ work.sales_count.toLocaleString() }}
-            </div>
-            <!-- 评分：rating 为 null 表示没抓到（不显示）；0 表示确实没有评分 -->
-            <div class="meta-row" v-if="work.rating != null">
-              <span class="label">评分</span>
-              <template v-if="work.rating > 0">
-                <span class="rating">
-                  <span class="rating-star">★</span>{{ formatRating(work.rating) }}
-                </span>
-                <span v-if="work.rating_count != null" class="rating-note">{{
-                  formatRatingNote(work.rating_count)
-                }}</span>
-              </template>
-              <span v-else class="rating-note">暂无评分</span>
-            </div>
-            <!-- 价格：null 表示没抓到（不显示）；0 表示确实免费 -->
-            <div class="meta-row" v-if="work.price != null">
-              <span class="label">价格</span>{{ formatPrice(work.price) }}
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </button>
+            <div v-show="!isMobile || metaOpen" class="meta-block">
+              <div class="meta-row clickable" v-if="work.circle" @click="goCircle(work.circle)">
+                <span class="label">社团</span><span class="value">{{ work.circle }}</span>
+                <el-tag
+                  size="small"
+                  class="fav-tag"
+                  @click.stop="fav('circle', work.circle)"
+                  >{{ favorites.isFav('circle', work.circle) ? '−' : '+' }}</el-tag
+                >
+              </div>
+              <div class="meta-row" v-if="work.release_date">
+                <span class="label">发售日</span>{{ work.release_date }}
+              </div>
+              <div class="meta-row clickable" v-if="work.series" @click="goSeries(work.series)">
+                <span class="label">系列</span><span class="value">{{ work.series }}</span>
+              </div>
+              <div class="meta-row" v-if="work.sales_count != null">
+                <span class="label">销量</span>{{ work.sales_count.toLocaleString() }}
+              </div>
+              <!-- 评分：rating 为 null 表示没抓到（不显示）；0 表示确实没有评分 -->
+              <div class="meta-row" v-if="work.rating != null">
+                <span class="label">评分</span>
+                <template v-if="work.rating > 0">
+                  <span class="rating">
+                    <span class="rating-star">★</span>{{ formatRating(work.rating) }}
+                  </span>
+                  <span v-if="work.rating_count != null" class="rating-note">{{
+                    formatRatingNote(work.rating_count)
+                  }}</span>
+                </template>
+                <span v-else class="rating-note">暂无评分</span>
+              </div>
+              <!-- 价格：null 表示没抓到（不显示）；0 表示确实免费 -->
+              <div class="meta-row" v-if="work.price != null">
+                <span class="label">价格</span>{{ formatPrice(work.price) }}
+              </div>
             </div>
             <div class="meta-row" v-if="work.actors.length">
               <span class="label">声优</span>
@@ -152,6 +176,7 @@ import { useSettingsStore } from '../stores/settings'
 import { useFavoritesStore } from '../stores/favorites'
 import { useFavorite } from '../composables/useFavorite'
 import { useImageActions, type ImageActionKind } from '../composables/useImageActions'
+import { useIsMobile } from '../composables/useIsMobile'
 import { formatPrice, formatRating, formatRatingNote } from '../utils/format'
 import FileList from '../components/FileList.vue'
 import ImageViewer from '../components/ImageViewer.vue'
@@ -170,6 +195,9 @@ const { run: runImageActionRaw } = useImageActions()
 
 const work = ref<WorkDetail | null>(null)
 const loading = ref(true)
+// 移动端：社团～价格 这段信息默认折叠（桌面端始终展开，按钮也不渲染）
+const isMobile = useIsMobile()
+const metaOpen = ref(false)
 // 图片查看器：当前作品「同一目录」的图片列表 + 正在看的下标（支持上一张/下一张）
 const imageFiles = ref<MediaFile[]>([])
 const imageIndex = ref(0)
@@ -210,6 +238,8 @@ async function loadRecommendations() {
 async function load() {
   loading.value = true
   work.value = null
+  // 换作品时信息区回到折叠态，避免沿用上一部作品的展开状态
+  metaOpen.value = false
   try {
     const [w] = await Promise.all([getWork(rj.value), ensureSettings()])
     work.value = w
@@ -474,6 +504,39 @@ function onRecPointerDown(e: PointerEvent) {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+}
+/* 移动端信息折叠开关：与字段行同风格的低调文字按钮，右侧箭头指示展开状态 */
+.meta-toggle {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--panel-muted);
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: color var(--anim-duration);
+}
+.meta-toggle:hover {
+  color: var(--accent);
+}
+.meta-toggle svg {
+  width: 14px;
+  height: 14px;
+  transition: transform var(--anim-duration) ease;
+}
+.meta-toggle svg.open {
+  transform: rotate(180deg);
+}
+/* 折叠块：内部字段行间距与 .info 保持一致 */
+.meta-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
 }
 .label {
   /* 字段名：面板前景色的弱化版，随面板底色自动反色 */
