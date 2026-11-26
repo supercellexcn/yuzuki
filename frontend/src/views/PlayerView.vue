@@ -1,117 +1,138 @@
 <template>
   <div class="player-view">
-    <div class="back" v-contrast>
-      <BackButton />
-    </div>
-
     <div v-if="loading" class="empty">加载中…</div>
     <div v-else-if="!work" class="empty">未找到作品</div>
 
     <template v-else>
-      <div class="header">
-        <div class="cover">
-          <img v-if="work.cover_url" :src="authedUrl(work.cover_url)" :alt="work.title" />
-          <div v-else class="cover-placeholder">{{ work.rj_code }}</div>
-          <FavoriteStar :rj="work.rj_code" />
+      <!-- 详情整页居中：封面在左，信息以「字段网格 + 字段行」排布 -->
+      <div class="detail">
+        <div class="header">
+          <div class="cover">
+            <img v-if="work.cover_url" :src="authedUrl(work.cover_url)" :alt="work.title" />
+            <div v-else class="cover-placeholder">{{ work.rj_code }}</div>
+            <FavoriteStar :rj="work.rj_code" />
+          </div>
+          <div class="info">
+            <h1 class="title">{{ work.title || work.rj_code }}</h1>
+
+            <!-- 数值类字段：四列，字段名在上、值在下 -->
+            <div class="meta-grid">
+              <div class="meta-cell" v-if="work.release_date">
+                <span class="label">发售日</span>
+                <span class="value">{{ work.release_date }}</span>
+              </div>
+              <div class="meta-cell" v-if="work.sales_count != null">
+                <span class="label">销量</span>
+                <span class="value">{{ work.sales_count.toLocaleString() }}</span>
+              </div>
+              <!-- 评分：rating 为 null 表示没抓到（不显示）；0 表示确实没有评分 -->
+              <div class="meta-cell" v-if="work.rating != null">
+                <span class="label">评分</span>
+                <span class="value">
+                  <template v-if="work.rating > 0">
+                    <span class="rating">
+                      <span class="rating-star">★</span>{{ formatRating(work.rating) }}
+                    </span>
+                    <span v-if="work.rating_count != null" class="rating-note">{{
+                      formatRatingNote(work.rating_count)
+                    }}</span>
+                  </template>
+                  <span v-else class="rating-note">暂无评分</span>
+                </span>
+              </div>
+              <!-- 价格：null 表示没抓到（不显示）；0 表示确实免费 -->
+              <div class="meta-cell" v-if="work.price != null">
+                <span class="label">价格</span>
+                <span class="value">{{ formatPrice(work.price) }}</span>
+              </div>
+            </div>
+
+            <!-- 文本 / 标签类字段：左侧固定字段名列，值在右侧 -->
+            <div class="meta-list">
+              <div class="meta-line clickable" v-if="work.circle" @click="goCircle(work.circle)">
+                <span class="label">社团</span>
+                <span class="value">{{ work.circle }}</span>
+                <el-tag
+                  size="small"
+                  class="fav-tag"
+                  @click.stop="fav('circle', work.circle)"
+                  >{{ favorites.isFav('circle', work.circle) ? '−' : '+' }}</el-tag
+                >
+              </div>
+              <div class="meta-line" v-if="work.actors.length">
+                <span class="label">声优</span>
+                <div class="values">
+                  <el-tag
+                    v-for="a in work.actors"
+                    :key="a"
+                    size="small"
+                    class="clickable tag-actor tag-favable"
+                    @click="goActor(a)"
+                    >{{ a }}<span class="fav-toggle" @click.stop="fav('actor', a)">{{
+                      favorites.isFav('actor', a) ? '−' : '+'
+                    }}</span></el-tag
+                  >
+                </div>
+              </div>
+              <div class="meta-line clickable" v-if="work.series" @click="goSeries(work.series)">
+                <span class="label">系列</span>
+                <span class="value">{{ work.series }}</span>
+              </div>
+              <div class="meta-line" v-if="work.tags.length">
+                <span class="label">标签</span>
+                <div class="values">
+                  <el-tag
+                    v-for="t in work.tags"
+                    :key="t.name + t.category"
+                    size="small"
+                    class="clickable tag-favable"
+                    :class="{
+                      'tag-custom': t.category === CUSTOM_TAG,
+                      'tag-genre': t.category !== CUSTOM_TAG,
+                    }"
+                    @click="goTag(t.name)"
+                    >{{ t.name }}<span
+                      class="fav-toggle"
+                      @click.stop="fav('tag', t.name, t.category)"
+                      >{{ favorites.isFav('tag', t.name, t.category) ? '−' : '+' }}</span
+                    ></el-tag
+                  >
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
-        <div class="info">
-          <h1 class="title">{{ work.title || work.rj_code }}</h1>
-          <div class="meta-row clickable" v-if="work.circle" @click="goCircle(work.circle)">
-            <span class="label">社团</span><span class="value">{{ work.circle }}</span>
-            <el-tag
-              size="small"
-              class="fav-tag"
-              @click.stop="fav('circle', work.circle)"
-              >{{ favorites.isFav('circle', work.circle) ? '−' : '+' }}</el-tag
+
+        <div class="section-title">文件（{{ work.files.length }}）</div>
+        <FileList
+          :files="work.files"
+          :rj="work.rj_code"
+          :work="work"
+          @open-image="openImage"
+          @image-longpress="openImageActions"
+        />
+
+        <template v-if="recommendationEnabled">
+          <div class="section-title">相关推荐</div>
+          <div class="rec-block">
+            <div v-if="recommendationsLoading" class="rec-empty">加载中…</div>
+            <div v-else-if="!recommendations.length" class="rec-empty">
+              暂无相关推荐，可在「设置」中开启或立即计算推荐。
+            </div>
+            <div
+              v-else
+              ref="recRef"
+              class="rec"
+              :class="{ dragging: recDragging }"
+              @pointerdown="onRecPointerDown"
+              @click.capture="onRecClickCapture"
             >
+              <!-- 复用作品卡片，展示完整信息（不再展示推荐理由） -->
+              <WorkCard v-for="r in recommendations" :key="r.rj_code" :work="r" class="rec-card" />
+            </div>
           </div>
-          <div class="meta-row" v-if="work.release_date">
-            <span class="label">发售日</span>{{ work.release_date }}
-          </div>
-          <div class="meta-row clickable" v-if="work.series" @click="goSeries(work.series)">
-            <span class="label">系列</span><span class="value">{{ work.series }}</span>
-          </div>
-          <div class="meta-row" v-if="work.sales_count != null">
-            <span class="label">销量</span>{{ work.sales_count.toLocaleString() }}
-          </div>
-          <!-- 评分：rating 为 null 表示没抓到（不显示）；0 表示确实没有评分 -->
-          <div class="meta-row" v-if="work.rating != null">
-            <span class="label">评分</span>
-            <template v-if="work.rating > 0">
-              <span class="rating">
-                <span class="rating-star">★</span>{{ formatRating(work.rating) }}
-              </span>
-              <span v-if="work.rating_count != null" class="rating-note">{{
-                formatRatingNote(work.rating_count)
-              }}</span>
-            </template>
-            <span v-else class="rating-note">暂无评分</span>
-          </div>
-          <!-- 价格：null 表示没抓到（不显示）；0 表示确实免费 -->
-          <div class="meta-row" v-if="work.price != null">
-            <span class="label">价格</span>{{ formatPrice(work.price) }}
-          </div>
-          <div class="meta-row" v-if="work.actors.length">
-            <span class="label">声优</span>
-            <el-tag
-              v-for="a in work.actors"
-              :key="a"
-              size="small"
-              class="clickable tag-actor tag-favable"
-              @click="goActor(a)"
-              >{{ a }}<span class="fav-toggle" @click.stop="fav('actor', a)">{{
-                favorites.isFav('actor', a) ? '−' : '+'
-              }}</span></el-tag
-            >
-          </div>
-          <div class="meta-row" v-if="work.tags.length">
-            <span class="label">类型</span>
-            <el-tag
-              v-for="t in work.tags"
-              :key="t.name + t.category"
-              size="small"
-              class="clickable tag-favable"
-              :class="{ 'tag-custom': t.category === CUSTOM_TAG, 'tag-genre': t.category !== CUSTOM_TAG }"
-              @click="goTag(t.name)"
-              >{{ t.name }}<span
-                class="fav-toggle"
-                @click.stop="fav('tag', t.name, t.category)"
-                >{{ favorites.isFav('tag', t.name, t.category) ? '−' : '+' }}</span
-              ></el-tag
-            >
-          </div>
-        </div>
+        </template>
       </div>
-
-      <div class="section-title">文件（{{ work.files.length }}）</div>
-      <FileList
-        :files="work.files"
-        :rj="work.rj_code"
-        :work="work"
-        @open-image="openImage"
-        @image-longpress="openImageActions"
-      />
-
-      <template v-if="recommendationEnabled">
-        <div class="section-title">相关推荐</div>
-        <div class="rec-block">
-          <div v-if="recommendationsLoading" class="rec-empty">加载中…</div>
-          <div v-else-if="!recommendations.length" class="rec-empty">
-            暂无相关推荐，可在「设置」中开启或立即计算推荐。
-          </div>
-          <div
-            v-else
-            ref="recRef"
-            class="rec"
-            :class="{ dragging: recDragging }"
-            @pointerdown="onRecPointerDown"
-            @click.capture="onRecClickCapture"
-          >
-            <!-- 复用作品卡片，展示完整信息（不再展示推荐理由） -->
-            <WorkCard v-for="r in recommendations" :key="r.rj_code" :work="r" class="rec-card" />
-          </div>
-        </div>
-      </template>
     </template>
 
     <!-- 长按文件列表里的图片 → 在按下的位置就地弹出动作菜单（与筛选弹框同形态） -->
@@ -155,7 +176,6 @@ import FileList from '../components/FileList.vue'
 import ImageViewer from '../components/ImageViewer.vue'
 import ImageActions from '../components/ImageActions.vue'
 import WorkCard from '../components/WorkCard.vue'
-import BackButton from '../components/BackButton.vue'
 import FavoriteStar from '../components/FavoriteStar.vue'
 
 const route = useRoute()
@@ -403,8 +423,14 @@ function onRecPointerDown(e: PointerEvent) {
   /* 关闭滚动锚定：收起文件夹时浏览器补偿 scrollTop 会把上方详情拽下来 */
   overflow-anchor: none;
 }
-.back {
-  margin-bottom: 4px;
+/* 详情整页收成一列居中，宽度固定上限，避免大屏上信息被拉得过散 */
+.detail {
+  width: 100%;
+  max-width: 860px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 .header {
   display: flex;
@@ -424,7 +450,7 @@ function onRecPointerDown(e: PointerEvent) {
   padding: 16px;
 }
 .cover {
-  width: 220px;
+  width: 200px;
   aspect-ratio: 1 / 1;
   border-radius: 10px;
   overflow: hidden;
@@ -446,21 +472,68 @@ function onRecPointerDown(e: PointerEvent) {
   color: var(--muted);
 }
 .info {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 14px;
 }
 .title {
-  margin: 0 0 6px;
-  font-size: 24px;
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.45;
   font-weight: 700;
 }
-.meta-row {
+/* 数值字段：四列等宽，字段名小字在上，值在下 */
+.meta-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+.meta-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.meta-cell .label {
+  font-size: 12px;
+}
+.meta-cell .value {
   font-size: 15px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+/* 文本 / 标签字段：字段名占固定宽度的一列，值在右侧成组排布 */
+.meta-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.meta-line {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
+  font-size: 15px;
+  min-height: 24px;
+  min-width: 0;
+}
+.meta-line .label {
+  flex: 0 0 56px;
+  font-size: 13px;
+}
+.meta-line .value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.meta-line .values {
+  display: flex;
+  align-items: center;
   flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
 }
 .label {
   /* 字段名：面板前景色的弱化版，随面板底色自动反色 */
@@ -531,7 +604,7 @@ function onRecPointerDown(e: PointerEvent) {
   font-weight: 700;
   cursor: pointer;
 }
-.meta-row.clickable:hover {
+.meta-line.clickable:hover .value {
   color: var(--accent);
 }
 /* 评分：星标用固定金色（评分语义色，不随主题变），数值加粗、评论数用弱化色 */
@@ -599,6 +672,10 @@ html.image-only .rec {
   }
   .cover {
     width: 160px;
+  }
+  /* 窄屏四列挤成两列，字段名仍在上 */
+  .meta-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 </style>

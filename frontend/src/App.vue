@@ -32,6 +32,21 @@
         >
           <SidebarIcon name="menu" />
         </button>
+        <!-- 作品详情页：返回按钮紧跟在侧边栏开关右侧，与顶栏其它图标按钮同款 -->
+        <button v-if="isDetailPage" class="top-btn icon-btn" title="返回" @click="goBack">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M19 12H5" />
+            <path d="M12 19l-7-7 7-7" />
+          </svg>
+        </button>
         <router-link v-if="!showChrome" to="/" class="topbar-logo" title="Yuzuki">
           <SiteIcon :size="30" :radius="8" />
         </router-link>
@@ -149,7 +164,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from './stores/auth'
 import { usePlayerStore } from './stores/player'
 import { useFavoritesStore } from './stores/favorites'
@@ -167,6 +182,7 @@ import MobileDock from './components/MobileDock.vue'
 import SiteIcon from './components/SiteIcon.vue'
 
 const route = useRoute()
+const router = useRouter()
 const auth = useAuthStore()
 const player = usePlayerStore()
 const favorites = useFavoritesStore()
@@ -177,6 +193,13 @@ const { imageOnly, toggleImageOnly } = useViewMode()
 useAppearance()
 
 const isLibrary = computed(() => route.name === 'library')
+// 作品详情页：返回按钮放进顶栏（紧跟在侧边栏开关右侧）
+const isDetailPage = computed(() => route.name === 'player')
+/** 有历史记录就回退；没有（例如从外部直接打开详情链接）则回媒体库。 */
+function goBack() {
+  if (window.history.state?.back) router.back()
+  else router.push({ name: 'library' })
+}
 // 管理页：整屏定高，页面本身不滚动，滚动范围收在列表区域内
 const isAdminPage = computed(() => route.path.startsWith('/admin'))
 // 登录 / 首次改密页不显示侧边栏（这些页面没有可操作的后台数据）
@@ -872,6 +895,16 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+/* 顶栏图标按钮（如详情页返回）：内容居中，图标 18px */
+.top-btn.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.top-btn.icon-btn svg {
+  width: 18px;
+  height: 18px;
 }
 /* 搜索与排序是两个独立胶囊（参考图：中间留缝） */
 .topbar-controls {

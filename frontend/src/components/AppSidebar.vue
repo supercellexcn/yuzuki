@@ -65,9 +65,9 @@
         <SidebarIcon name="history" />
         <span class="sidebar-label">最近播放</span>
       </router-link>
-    </div>
 
-    <div class="sidebar-bottom">
+      <div class="sidebar-sep" />
+
       <!-- 管理功能仅桌面端提供（移动端由路由守卫拦截 /admin） -->
       <router-link
         v-if="!isMobile"
@@ -89,7 +89,9 @@
         <SidebarIcon name="settings" />
         <span class="sidebar-label">设置</span>
       </router-link>
+    </div>
 
+    <div class="sidebar-bottom">
       <div class="sidebar-bottom-sep" />
 
       <div ref="userWrapRef" class="sidebar-user-wrap">
