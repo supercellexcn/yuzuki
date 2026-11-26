@@ -469,7 +469,8 @@ onMounted(async () => {
 }
 .path-cell {
   font-size: 12px;
-  color: var(--muted);
+  /* 用面板前景色的弱化版：壁纸偏亮时 --muted 这种固定灰会糊在浅底上 */
+  color: var(--panel-muted);
 }
 /*
  * 表头排序箭头：两个三角形拼成菱形，升序点亮上方、降序点亮下方。

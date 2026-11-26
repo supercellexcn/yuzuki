@@ -104,11 +104,15 @@ adminRouter.get('/works', (req, res) => {
   const sortOrder = String(req.query.order || 'desc').toLowerCase() === 'asc' ? 'ASC' : 'DESC'
   const FOLDER_NAME = `CASE WHEN w.source_path != '' AND INSTR(w.folder_path, w.source_path) = 1
       THEN SUBSTR(w.folder_path, LENGTH(w.source_path) + 2) ELSE w.folder_path END`
+  // RJ 号有两种长度：早期 6 位（RJ408342）、2021 年后 8 位（RJ01354483）。
+  // 按字符串排会把「RJ408342」排到「RJ0135xxxx」后面，和实际发售时间相反；
+  // 这里统一取数字部分按整数排（8 位最小值 10000000 > 6 位最大值 999999，正好是新号在后）。
+  const rjNum = (col: string) => `CAST(SUBSTR(IFNULL(${col}, ''), 3) AS INTEGER)`
   const ORDER_BY: Record<string, string> = {
     folder: `${FOLDER_NAME} COLLATE NOCASE ${sortOrder}, w.rj_code ${sortOrder}`,
-    rj: `w.rj_code COLLATE NOCASE ${sortOrder}`,
-    rj_hans: `IFNULL(rj_zh_hans, '') COLLATE NOCASE ${sortOrder}, w.rj_code ${sortOrder}`,
-    rj_hant: `IFNULL(rj_zh_hant, '') COLLATE NOCASE ${sortOrder}, w.rj_code ${sortOrder}`,
+    rj: `${rjNum('w.rj_code')} ${sortOrder}, w.rj_code ${sortOrder}`,
+    rj_hans: `${rjNum('rj_zh_hans')} ${sortOrder}, w.rj_code ${sortOrder}`,
+    rj_hant: `${rjNum('rj_zh_hant')} ${sortOrder}, w.rj_code ${sortOrder}`,
   }
   const orderSql = ORDER_BY[sortKey] || 'w.added_at DESC, w.id DESC'
 

@@ -366,17 +366,22 @@ export function useAppearance() {
     // 面板底色混入主题色 → 设置界面 / 卡片 / 播放条 / 历史列表不再是纯黑灰
     const panelMix = navRgb ? mixRgb(PANEL_BASE, navRgb, PANEL_TINT) : PANEL_BASE
     root.style.setProperty('--panel-rgb', rgbVars(panelMix))
-    // 面板上的文字按实际面板色取对比度更高的黑/白（表格用 EP 浅色主题的深灰文字，
-    // 深色面板上会糊成一片）；未加载设置时用 App.vue :root 里的兜底值
-    const panelFg = foregroundOn(panelMix)
+    // ---- 面板表面色：必须把壁纸算进来 ----
+    // 面板是半透明的，实际表面 = 壁纸均色 ∘ 面板色（按面板不透明度）。
+    // 只按 panelMix 取反的话，浅色壁纸 + 面板半透明时整块面板其实是亮的，
+    // 却仍然选了白字 —— 管理页表头 / 表格就变成「白底白字」，整片看不见。
+    // 壁纸均色未采样完时先用兜底深底（与原行为一致），采样完会再走一次 apply 自动纠正。
+    const wallBackdrop = wallUrl ? wallpaperAvgCache.get(wallUrl) : BG_BASE
+    if (wallUrl && !wallBackdrop) sampleWallpaperAvg(wallUrl, apply)
+    const panelSurface = mixRgb(wallBackdrop || BG_BASE, panelMix, panelAlpha)
+    const panelFg = foregroundOn(panelSurface)
     setVar('--panel-fg', panelFg)
     // 面板上的次要文字（字段名 / 说明）：同一个前景色降不透明度。
-    // 不能继续用固定的 --muted：面板在浅色壁纸上会整体偏亮，固定灰字会糊掉。
     setVar('--panel-muted', rgba(panelFg, 0.62))
-    // 输入框 / 数字框等控件的文字：控件表面 = 面板色上盖一层半透明白
+    // 输入框 / 数字框等控件的文字：控件表面 = 面板表面再盖一层半透明白
     // （--el-fill-color-blank 由「控件不透明度」决定）。按这个表面色取反，
     // 深底给浅字、浅底给深字；控件不透明度滑杆拉到哪一档都能读。
-    const controlSurface = mixRgb(panelMix, [255, 255, 255], controlAlpha)
+    const controlSurface = mixRgb(panelSurface, [255, 255, 255], controlAlpha)
     const controlFg = foregroundOn(controlSurface)
     setVar('--control-fg', controlFg)
     setVar('--control-muted', rgba(controlFg, 0.55))
@@ -384,12 +389,9 @@ export function useAppearance() {
     setVar('--card-meta-bg', navRgb ? rgba(nav, CARD_META_ALPHA) : '')
 
     // ---- 作品卡片正文取反 ----
-    // 卡片表面色 = 壁纸均色 ∘ 半透明面板 ∘ 主题色淡叠（与 --card-meta-bg 同规格）；
-    // 拿它和黑 / 白比对比度，谁高分用谁。壁纸均色未采样完时先用兜底深底
-    // （与今天完全一致），采样完会再走一次 apply 自动纠正。
-    const wallBackdrop = wallUrl ? wallpaperAvgCache.get(wallUrl) : BG_BASE
-    if (wallUrl && !wallBackdrop) sampleWallpaperAvg(wallUrl, apply)
-    const cardSurface = mixRgb(wallBackdrop || BG_BASE, panelMix, panelAlpha)
+    // 卡片表面色 = 面板表面色 ∘ 主题色淡叠（与 --card-meta-bg 同规格）；
+    // 拿它和黑 / 白比对比度，谁高分用谁。
+    const cardSurface = panelSurface
     const cardMetaSurface = navRgb ? mixRgb(cardSurface, navRgb, CARD_META_ALPHA) : cardSurface
     const cardFg = foregroundOn(cardMetaSurface)
     setVar('--card-fg', cardFg)

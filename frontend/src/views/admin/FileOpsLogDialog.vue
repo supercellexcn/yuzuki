@@ -176,7 +176,7 @@ function exportCsv() {
 }
 .hint {
   font-size: 12px;
-  color: var(--muted);
+  color: var(--panel-muted);
 }
 .pager {
   display: flex;
