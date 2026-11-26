@@ -50,6 +50,15 @@ watch(isMobile, (m) => {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  /*
+   * 管理页整块铺一层面板：标题 / Tab / 筛选栏 / 分页原本直接压在壁纸上，
+   * 用浅色壁纸时「透明底 + 浅色字」的按钮和控件就会白成一片（连按钮都看不见）。
+   * 铺一层面板后这些内容都落在已知底色上，--panel-fg / --control-fg 才成立。
+   */
+  background: var(--panel);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  padding: 16px 18px 18px;
 }
 .head {
   display: flex;
@@ -61,10 +70,11 @@ watch(isMobile, (m) => {
   margin: 0;
   font-size: 20px;
   font-weight: 700;
+  color: var(--panel-fg);
 }
 .hint {
   font-size: 13px;
-  color: var(--muted);
+  color: var(--panel-muted);
 }
 .tabs {
   min-height: 400px;
@@ -74,7 +84,7 @@ watch(isMobile, (m) => {
   margin-bottom: 18px;
 }
 .tabs :deep(.el-tabs__nav-wrap::after) {
-  background-color: var(--border);
+  background-color: rgba(255, 255, 255, 0.12);
   height: 1px;
 }
 .tabs :deep(.el-tabs__item) {
@@ -84,7 +94,7 @@ watch(isMobile, (m) => {
   margin-right: 8px;
   font-size: 15px;
   font-weight: 600;
-  color: #b9c2cf;
+  color: var(--panel-muted);
   border-radius: 8px 8px 0 0;
   transition: color var(--anim-duration), background var(--anim-duration);
 }
@@ -96,8 +106,8 @@ watch(isMobile, (m) => {
   padding: 0 22px;
 }
 .tabs :deep(.el-tabs__item:hover) {
-  color: var(--text);
-  background: rgba(34, 38, 45, 0.65);
+  color: var(--panel-fg);
+  background: rgba(255, 255, 255, 0.08);
 }
 .tabs :deep(.el-tabs__item.is-active) {
   color: var(--accent);
