@@ -610,11 +610,16 @@ html.image-only .rec {
   .header {
     flex-direction: column;
   }
-  /* 窄屏同样保持正方形（宽高必须一起改） */
+  /* 竖排时不再需要「最小 320px」这条换行阈值，否则窄屏会把面板撑出横向滚动 */
+  .info {
+    min-width: 0;
+  }
+  /* 窄屏：封面铺满内容区宽度，靠 aspect-ratio 保持正方形（宽高必须一起自适应） */
   .cover {
-    width: 320px;
-    height: 320px;
-    flex-basis: 320px;
+    width: 100%;
+    height: auto;
+    flex: none;
+    aspect-ratio: 1 / 1;
   }
 }
 </style>
