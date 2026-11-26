@@ -63,6 +63,8 @@
         <el-option v-for="f in MISSING_FIELD_OPTIONS" :key="f" :value="f" :label="MISSING_FIELD_LABELS[f]" />
       </el-select>
       <el-button :loading="loading" @click="load">刷新</el-button>
+      <div class="filter-spacer" />
+      <el-button @click="logVisible = true">操作日志</el-button>
     </div>
 
     <!-- 表格 -->
@@ -176,6 +178,7 @@
     <CoverDialog v-model="coverVisible" :rj="coverRj" @changed="onDialogChanged" />
     <TagEditDialog v-model="tagVisible" :work="tagWork" @changed="onDialogChanged" />
     <FileOpsDialog v-model="fsVisible" :rj="fsRj" @changed="onDialogChanged" />
+    <FileOpsLogDialog v-model="logVisible" />
   </div>
 </template>
 
@@ -207,6 +210,7 @@ import { useAdminPageSize } from '../../composables/useAdminPageSize'
 import CoverDialog from './CoverDialog.vue'
 import TagEditDialog from './TagEditDialog.vue'
 import FileOpsDialog from './FileOpsDialog.vue'
+import FileOpsLogDialog from './FileOpsLogDialog.vue'
 
 const lib = useLibraryStore()
 const { pageSize, setPageSize, ensureLoaded } = useAdminPageSize('works')
@@ -230,6 +234,7 @@ const tagWork = ref<AdminWork | null>(null)
 const syncingRj = ref('')
 const fsVisible = ref(false)
 const fsRj = ref('')
+const logVisible = ref(false)
 
 /** 文件夹名：取 folder_path 的最后一段（兼容 / 与 \ 两种分隔符）。 */
 function folderName(p: string): string {
@@ -447,6 +452,9 @@ onMounted(async () => {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+}
+.filter-spacer {
+  flex: 1;
 }
 .table {
   width: 100%;

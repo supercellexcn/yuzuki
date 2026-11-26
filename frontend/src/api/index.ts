@@ -30,7 +30,7 @@ import type {
   WallpaperKind,
   FsListResponse,
   FsDirNode,
-  FileOpLog,
+  FileOpsResponse,
 } from './types'
 
 const TOKEN_KEY = 'yuzuki_token'
@@ -408,13 +408,23 @@ export function fsDownloadUrl(rj: string, rel: string): string {
   return authedUrl(`/api/admin/works/${rj}/fs/download?path=${encodeURIComponent(rel)}`)
 }
 
-export async function fsLogs(rj: string, limit = 200): Promise<FileOpLog[]> {
-  const { data } = await http.get(`/admin/works/${rj}/fs/logs`, { params: { limit } })
+/** 作品管理「操作日志」（全库）：可按 RJ / 操作类型筛选，分页返回 */
+export async function getFileOps(params: {
+  rj?: string
+  op?: string
+  page?: number
+  pageSize?: number
+}): Promise<FileOpsResponse> {
+  const { data } = await http.get('/admin/file-ops', { params })
   return data
 }
 
-export function fsLogsExportUrl(rj: string): string {
-  return authedUrl(`/api/admin/works/${rj}/fs/logs/export`)
+export function fileOpsExportUrl(params: { rj?: string; op?: string } = {}): string {
+  const q = new URLSearchParams()
+  if (params.rj) q.set('rj', params.rj)
+  if (params.op) q.set('op', params.op)
+  const qs = q.toString()
+  return authedUrl(`/api/admin/file-ops/export${qs ? `?${qs}` : ''}`)
 }
 
 export async function getAdminSeries(): Promise<AdminSeries[]> {

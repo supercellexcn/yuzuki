@@ -386,9 +386,11 @@ export interface FsDirNode {
   children: FsDirNode[]
 }
 
-/** 文件操作日志 */
+/** 文件操作日志（作品管理维度，跨作品汇总） */
 export interface FileOpLog {
   id: number
+  rj_code: string
+  folder_path: string
   op: 'rename' | 'move' | 'copy' | 'download'
   src_rel: string
   dst_rel: string
@@ -396,6 +398,13 @@ export interface FileOpLog {
   ok: boolean
   message: string
   created_at: string
+}
+
+export interface FileOpsResponse {
+  items: FileOpLog[]
+  total: number
+  page: number
+  pageSize: number
 }
 
 export const FILE_OP_LABELS: Record<string, string> = {

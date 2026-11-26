@@ -374,19 +374,51 @@ fileOpsRouter.get('/works/:rj/fs/download', (req, res) => {
   }
 })
 
-// GET /api/admin/works/:rj/fs/logs?limit= —— 操作日志
-fileOpsRouter.get('/works/:rj/fs/logs', (req, res) => {
-  const work = workOf(String(req.params.rj || '').toUpperCase())
-  if (!work) return res.status(404).json({ error: 'work not found' })
-  const limit = Math.max(1, Math.min(1000, Number(req.query.limit) || 200))
-  const rows = getDb()
+/**
+ * 作品管理的操作日志：全库范围（不是单个作品），可按 RJ / 操作类型筛选。
+ * 日志归属「作品管理」这个功能，每个作品文件夹的操作都汇总在这里。
+ */
+function logWhere(query: Record<string, unknown>): { sql: string; params: Array<string | number> } {
+  const where: string[] = []
+  const params: Array<string | number> = []
+  const rj = String(query.rj || '').trim().toUpperCase()
+  if (rj) {
+    where.push('fo.rj_code LIKE ?')
+    params.push(`%${rj}%`)
+  }
+  const op = String(query.op || '').trim()
+  if (op && OPS.has(op)) {
+    where.push('fo.op = ?')
+    params.push(op)
+  }
+  return { sql: where.length ? `WHERE ${where.join(' AND ')}` : '', params }
+}
+
+// GET /api/admin/file-ops?page=&pageSize=&rj=&op= —— 作品管理操作日志（全库）
+fileOpsRouter.get('/file-ops', (req, res) => {
+  const db = getDb()
+  const page = Math.max(1, Math.floor(Number(req.query.page) || 1))
+  const pageSize = Math.max(1, Math.min(500, Math.floor(Number(req.query.pageSize) || 50)))
+  const { sql, params } = logWhere(req.query as Record<string, unknown>)
+  const total = (
+    db.prepare(`SELECT COUNT(*) AS c FROM file_ops fo ${sql}`).get(...params) as { c: number }
+  ).c
+  const rows = db
     .prepare(
-      'SELECT id, op, src_rel, dst_rel, size, ok, message, created_at FROM file_ops WHERE work_id = ? ORDER BY id DESC LIMIT ?'
+      `SELECT fo.id, fo.rj_code, fo.op, fo.src_rel, fo.dst_rel, fo.size, fo.ok, fo.message, fo.created_at,
+              IFNULL(w.folder_path, '') AS folder_path
+       FROM file_ops fo LEFT JOIN works w ON w.id = fo.work_id
+       ${sql} ORDER BY fo.id DESC LIMIT ? OFFSET ?`
     )
-    .all(work.id, limit) as Array<Record<string, unknown>>
-  res.json(
-    rows.map((r) => ({
+    .all(...params, pageSize, (page - 1) * pageSize) as Array<Record<string, unknown>>
+  res.json({
+    total,
+    page,
+    pageSize,
+    items: rows.map((r) => ({
       id: Number(r.id),
+      rj_code: String(r.rj_code || ''),
+      folder_path: String(r.folder_path || ''),
       op: String(r.op),
       src_rel: String(r.src_rel || ''),
       dst_rel: String(r.dst_rel || ''),
@@ -394,29 +426,40 @@ fileOpsRouter.get('/works/:rj/fs/logs', (req, res) => {
       ok: Number(r.ok) === 1,
       message: String(r.message || ''),
       created_at: String(r.created_at || ''),
-    }))
-  )
+    })),
+  })
 })
 
-// GET /api/admin/works/:rj/fs/logs/export —— 导出该作品的操作日志（CSV，Excel 可直接打开）
-fileOpsRouter.get('/works/:rj/fs/logs/export', (req, res) => {
-  const work = workOf(String(req.params.rj || '').toUpperCase())
-  if (!work) return res.status(404).json({ error: 'work not found' })
+// GET /api/admin/file-ops/export?rj=&op= —— 导出操作日志（CSV，Excel 可直接打开）
+fileOpsRouter.get('/file-ops/export', (req, res) => {
+  const { sql, params } = logWhere(req.query as Record<string, unknown>)
   const rows = getDb()
     .prepare(
-      'SELECT op, src_rel, dst_rel, size, ok, message, created_at FROM file_ops WHERE work_id = ? ORDER BY id ASC'
+      `SELECT fo.rj_code, fo.op, fo.src_rel, fo.dst_rel, fo.size, fo.ok, fo.message, fo.created_at,
+              IFNULL(w.folder_path, '') AS folder_path
+       FROM file_ops fo LEFT JOIN works w ON w.id = fo.work_id
+       ${sql} ORDER BY fo.id ASC`
     )
-    .all(work.id) as Array<Record<string, unknown>>
+    .all(...params) as Array<Record<string, unknown>>
 
   const cell = (v: unknown): string => {
     const s = String(v ?? '')
     return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
   }
-  const lines = [['时间', '操作', '源路径', '目标路径', '大小(字节)', '结果', '说明'].join(',')]
+  const folder = (p: unknown): string => {
+    const s = String(p || '')
+    const parts = s.split(/[\\/]/).filter(Boolean)
+    return parts.length ? parts[parts.length - 1] : ''
+  }
+  const lines = [
+    ['时间', 'RJ', '文件夹', '操作', '源路径', '目标路径', '大小(字节)', '结果', '说明'].join(','),
+  ]
   for (const r of rows) {
     lines.push(
       [
         cell(r.created_at),
+        cell(r.rj_code),
+        cell(folder(r.folder_path)),
         cell(OP_LABELS[String(r.op)] || r.op),
         cell(r.src_rel),
         cell(r.dst_rel),
@@ -427,11 +470,12 @@ fileOpsRouter.get('/works/:rj/fs/logs/export', (req, res) => {
     )
   }
   const csv = '\ufeff' + lines.join('\r\n')
-  const filename = `${work.rj_code}-文件操作日志.csv`
+  const d = new Date()
+  const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`
   res.setHeader('Content-Type', 'text/csv; charset=utf-8')
   res.setHeader(
     'Content-Disposition',
-    `attachment; filename="file_ops.csv"; filename*=UTF-8''${encodeURIComponent(filename)}`
+    `attachment; filename="file_ops.csv"; filename*=UTF-8''${encodeURIComponent(`作品管理-操作日志-${stamp}.csv`)}`
   )
   res.send(csv)
 })

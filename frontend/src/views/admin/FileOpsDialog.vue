@@ -26,91 +26,52 @@
       </div>
     </div>
 
-    <el-tabs v-model="tab">
-      <el-tab-pane label="文件" name="files">
-        <el-table
-          :data="entries"
-          v-loading="loading"
-          size="small"
-          height="420"
-          row-key="rel"
-          empty-text="空文件夹"
-        >
-          <el-table-column label="名称" min-width="330">
-            <template #default="{ row }">
-              <span
-                class="entry-name"
-                :class="{ dir: row.type === 'dir' }"
-                @click="row.type === 'dir' ? go(row.rel) : undefined"
-              >
-                <span class="entry-icon">{{ row.type === 'dir' ? '📁' : '📄' }}</span>
-                <span class="entry-text">{{ row.name }}</span>
-              </span>
-            </template>
-          </el-table-column>
-          <el-table-column label="大小" width="110" align="right">
-            <template #default="{ row }">{{ row.type === 'dir' ? '—' : formatSize(row.size) }}</template>
-          </el-table-column>
-          <el-table-column label="修改时间" width="170">
-            <template #default="{ row }">{{ formatTime(row.mtime) }}</template>
-          </el-table-column>
-          <el-table-column label="操作" width="248" fixed="right">
-            <template #default="{ row }">
-              <el-button size="small" @click="renameEntry(row)">改名</el-button>
-              <el-button size="small" @click="openPicker(row, 'move')">移动</el-button>
-              <el-button size="small" @click="openPicker(row, 'copy')">复制</el-button>
-              <el-button
-                v-if="row.type === 'file'"
-                size="small"
-                type="primary"
-                plain
-                @click="download(row)"
-              >
-                下载
-              </el-button>
-            </template>
-          </el-table-column>
-        </el-table>
-        <div class="tip">根目录即作品文件夹（RJxxxxx-声优），可以整级改名；移动 / 复制只在作品文件夹内进行。</div>
-      </el-tab-pane>
-
-      <el-tab-pane :label="logs.length ? `操作日志（${logs.length}）` : '操作日志'" name="logs">
-        <div class="logs-bar">
-          <span class="tip">记录本作品文件夹内的改名 / 移动 / 复制 / 下载</span>
-          <div class="logs-actions">
-            <el-button size="small" :loading="logsLoading" @click="loadLogs">刷新</el-button>
-            <el-button size="small" type="primary" plain :disabled="!logs.length" @click="exportLogs">
-              导出 CSV
-            </el-button>
-          </div>
-        </div>
-        <el-table :data="logs" v-loading="logsLoading" size="small" height="420" empty-text="还没有操作记录">
-          <el-table-column label="时间" width="160">
-            <template #default="{ row }">{{ formatTime(row.created_at) }}</template>
-          </el-table-column>
-          <el-table-column label="操作" width="70">
-            <template #default="{ row }">{{ FILE_OP_LABELS[row.op] || row.op }}</template>
-          </el-table-column>
-          <el-table-column label="源" min-width="180" show-overflow-tooltip>
-            <template #default="{ row }">{{ row.src_rel || '（作品根目录）' }}</template>
-          </el-table-column>
-          <el-table-column label="目标" min-width="180" show-overflow-tooltip>
-            <template #default="{ row }">{{ row.dst_rel || '—' }}</template>
-          </el-table-column>
-          <el-table-column label="大小" width="100" align="right">
-            <template #default="{ row }">{{ row.size ? formatSize(row.size) : '—' }}</template>
-          </el-table-column>
-          <el-table-column label="结果" width="76">
-            <template #default="{ row }">
-              <el-tag :type="row.ok ? 'success' : 'danger'" size="small" effect="plain">
-                {{ row.ok ? '成功' : '失败' }}
-              </el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column label="说明" min-width="150" prop="message" show-overflow-tooltip />
-        </el-table>
-      </el-tab-pane>
-    </el-tabs>
+    <el-table
+      :data="entries"
+      v-loading="loading"
+      size="small"
+      height="440"
+      row-key="rel"
+      empty-text="空文件夹"
+    >
+      <el-table-column label="名称" min-width="330">
+        <template #default="{ row }">
+          <span
+            class="entry-name"
+            :class="{ dir: row.type === 'dir' }"
+            @click="row.type === 'dir' ? go(row.rel) : undefined"
+          >
+            <span class="entry-icon">{{ row.type === 'dir' ? '📁' : '📄' }}</span>
+            <span class="entry-text">{{ row.name }}</span>
+          </span>
+        </template>
+      </el-table-column>
+      <el-table-column label="大小" width="110" align="right">
+        <template #default="{ row }">{{ row.type === 'dir' ? '—' : formatSize(row.size) }}</template>
+      </el-table-column>
+      <el-table-column label="修改时间" width="170">
+        <template #default="{ row }">{{ formatTime(row.mtime) }}</template>
+      </el-table-column>
+      <el-table-column label="操作" width="248" fixed="right">
+        <template #default="{ row }">
+          <el-button size="small" @click="renameEntry(row)">改名</el-button>
+          <el-button size="small" @click="openPicker(row, 'move')">移动</el-button>
+          <el-button size="small" @click="openPicker(row, 'copy')">复制</el-button>
+          <el-button
+            v-if="row.type === 'file'"
+            size="small"
+            type="primary"
+            plain
+            @click="download(row)"
+          >
+            下载
+          </el-button>
+        </template>
+      </el-table-column>
+    </el-table>
+    <div class="tip">
+      根目录即作品文件夹（RJxxxxx-声优），可以整级改名；移动 / 复制只在作品文件夹内进行。所有操作会记入作品管理的「操作日志」。
+    </div>
 
     <!-- 移动 / 复制的目标文件夹选择 -->
     <el-dialog
@@ -152,9 +113,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { fsCopy, fsDirTree, fsDownloadUrl, fsList, fsLogs, fsLogsExportUrl, fsMove, fsRename } from '../../api'
-import { FILE_OP_LABELS } from '../../api/types'
-import type { FileOpLog, FsDirNode, FsEntry } from '../../api/types'
+import { fsCopy, fsDirTree, fsDownloadUrl, fsList, fsMove, fsRename } from '../../api'
+import type { FsDirNode, FsEntry } from '../../api/types'
 
 const props = defineProps<{ modelValue: boolean; rj: string }>()
 const emit = defineEmits<{
@@ -166,10 +126,6 @@ const rel = ref('')
 const rootName = ref('')
 const entries = ref<FsEntry[]>([])
 const loading = ref(false)
-const tab = ref<'files' | 'logs'>('files')
-const logs = ref<FileOpLog[]>([])
-const logsLoading = ref(false)
-
 const segments = computed(() => (rel.value ? rel.value.split('/') : []))
 
 const pickerVisible = ref(false)
@@ -230,24 +186,10 @@ function reload() {
   void list(rel.value)
 }
 
-async function loadLogs() {
-  logsLoading.value = true
-  try {
-    logs.value = await fsLogs(props.rj, 200)
-  } catch (e) {
-    ElMessage.error('读取操作日志失败：' + (e as Error).message)
-  } finally {
-    logsLoading.value = false
-  }
-}
-
 function onOpen() {
   rel.value = ''
   entries.value = []
-  logs.value = []
-  tab.value = 'files'
   void list('')
-  void loadLogs()
 }
 
 function onClosed() {
@@ -300,7 +242,6 @@ async function renameCurrent() {
     if (!rel.value) rootName.value = name
     else if (res.path) rel.value = res.path
     void list(rel.value)
-    void loadLogs()
     emit('changed')
   } catch (e) {
     ElMessage.error('改名失败：' + (e as Error).message)
@@ -314,7 +255,6 @@ async function renameEntry(row: FsEntry) {
     await fsRename(props.rj, row.rel, name)
     ElMessage.success('已改名')
     void list(rel.value)
-    void loadLogs()
     emit('changed')
   } catch (e) {
     ElMessage.error('改名失败：' + (e as Error).message)
@@ -350,7 +290,6 @@ async function confirmPicker() {
     ElMessage.success(pickerMode.value === 'move' ? '已移动' : '已复制')
     pickerVisible.value = false
     void list(rel.value)
-    void loadLogs()
     emit('changed')
   } catch (e) {
     ElMessage.error((pickerMode.value === 'move' ? '移动失败：' : '复制失败：') + (e as Error).message)
@@ -367,18 +306,8 @@ function download(row: FsEntry) {
   document.body.appendChild(a)
   a.click()
   a.remove()
-  // 下载也会写日志，稍后刷新（给后端一点落库时间）
-  window.setTimeout(() => void loadLogs(), 800)
 }
 
-function exportLogs() {
-  const a = document.createElement('a')
-  a.href = fsLogsExportUrl(props.rj)
-  a.download = ''
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-}
 </script>
 
 <style scoped>
@@ -426,21 +355,6 @@ function exportLogs() {
   margin-top: 8px;
   font-size: 12px;
   color: var(--muted);
-}
-.logs-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 8px;
-  flex-wrap: wrap;
-}
-.logs-bar .tip {
-  margin-top: 0;
-}
-.logs-actions {
-  display: flex;
-  gap: 6px;
 }
 .picker-src {
   font-size: 12px;
