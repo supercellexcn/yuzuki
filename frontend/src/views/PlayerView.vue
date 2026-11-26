@@ -416,6 +416,8 @@ function onRecPointerDown(e: PointerEvent) {
 .header {
   display: flex;
   gap: 24px;
+  /* 封面放大后中等宽度放不下一行：信息区不足 320px 时自动换行到封面下方 */
+  flex-wrap: wrap;
   /*
    * 作品信息区加一层主题底色，避免文字直接压在壁纸上看不清。
    * 这里给不透明度设了下限（0.78）：面板调得很透时，底色几乎等于壁纸，
@@ -432,9 +434,9 @@ function onRecPointerDown(e: PointerEvent) {
 }
 .cover {
   /* 固定正方形：显式给宽高成比例，且不被 flex 拉伸成竖长条 */
-  width: 220px;
-  height: 220px;
-  flex: 0 0 220px;
+  width: 440px;
+  height: 440px;
+  flex: 0 0 440px;
   align-self: flex-start;
   border-radius: 10px;
   overflow: hidden;
@@ -456,7 +458,7 @@ function onRecPointerDown(e: PointerEvent) {
 }
 .info {
   flex: 1;
-  min-width: 0;
+  min-width: 320px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -610,9 +612,9 @@ html.image-only .rec {
   }
   /* 窄屏同样保持正方形（宽高必须一起改） */
   .cover {
-    width: 160px;
-    height: 160px;
-    flex-basis: 160px;
+    width: 320px;
+    height: 320px;
+    flex-basis: 320px;
   }
 }
 </style>
