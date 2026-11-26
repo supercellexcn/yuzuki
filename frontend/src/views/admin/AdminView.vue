@@ -136,12 +136,14 @@ watch(isMobile, (m) => {
 -->
 <style>
 .admin .el-pagination {
-  --el-pagination-item-gap: 20px;
+  --el-pagination-item-gap: 10px;
+  /* 页码/翻页按钮的圆角跟旁边的「每页条数」下拉一致（EP 默认只有 2px） */
+  --el-pagination-border-radius: var(--el-border-radius-base);
 }
 .admin .el-pagination .el-pager {
-  margin: 0 8px;
+  margin: 0 4px;
 }
 .admin .el-pagination .el-pager li {
-  margin: 0 4px;
+  margin: 0 2px;
 }
 </style>
