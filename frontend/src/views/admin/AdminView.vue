@@ -129,3 +129,19 @@ watch(isMobile, (m) => {
   display: none;
 }
 </style>
+
+<!--
+  分页间距：Element Plus 默认页码之间没有外边距、页码与「下一页」箭头也紧贴，
+  读起来挤成一团。这里整体拉开，只作用于 .admin 内部，不影响其他页面的分页。
+-->
+<style>
+.admin .el-pagination {
+  --el-pagination-item-gap: 20px;
+}
+.admin .el-pagination .el-pager {
+  margin: 0 8px;
+}
+.admin .el-pagination .el-pager li {
+  margin: 0 4px;
+}
+</style>
