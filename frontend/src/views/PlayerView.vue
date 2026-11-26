@@ -14,93 +14,72 @@
           </div>
           <div class="info">
             <h1 class="title">{{ work.title || work.rj_code }}</h1>
-
-            <!-- 数值类字段：字段名在上、值在下 -->
-            <div class="meta-grid">
-              <div class="meta-cell" v-if="work.release_date">
-                <span class="label">发售日</span>
-                <span class="value">{{ work.release_date }}</span>
-              </div>
-              <div class="meta-cell" v-if="work.sales_count != null">
-                <span class="label">销量</span>
-                <span class="value">{{ work.sales_count.toLocaleString() }}</span>
-              </div>
-              <!-- 评分：rating 为 null 表示没抓到（不显示）；0 表示确实没有评分 -->
-              <div class="meta-cell" v-if="work.rating != null">
-                <span class="label">评分</span>
-                <span class="value">
-                  <span v-if="work.rating > 0" class="rating">
-                    <span class="rating-star">★</span>{{ formatRating(work.rating) }}
-                  </span>
-                  <span v-else class="rating-note">暂无评分</span>
-                </span>
-              </div>
-              <!-- 评论数量：评论数单独成项，null 时整项不显示 -->
-              <div class="meta-cell" v-if="work.rating_count != null">
-                <span class="label">评论数量</span>
-                <span class="value">{{ formatRatingNote(work.rating_count) }}</span>
-              </div>
-              <!-- 价格：null 表示没抓到（不显示）；0 表示确实免费 -->
-              <div class="meta-cell" v-if="work.price != null">
-                <span class="label">价格</span>
-                <span class="value">{{ formatPrice(work.price) }}</span>
-              </div>
+            <div class="meta-row clickable" v-if="work.circle" @click="goCircle(work.circle)">
+              <span class="label">社团</span><span class="value">{{ work.circle }}</span>
+              <el-tag
+                size="small"
+                class="fav-tag"
+                @click.stop="fav('circle', work.circle)"
+                >{{ favorites.isFav('circle', work.circle) ? '−' : '+' }}</el-tag
+              >
             </div>
-
-            <!-- 文本 / 标签类字段：左侧固定字段名列，值在右侧 -->
-            <div class="meta-list">
-              <div class="meta-line clickable" v-if="work.circle" @click="goCircle(work.circle)">
-                <span class="label">社团</span>
-                <div class="values">
-                  <span class="value">{{ work.circle }}</span>
-                  <el-tag
-                    size="small"
-                    class="fav-tag"
-                    @click.stop="fav('circle', work.circle)"
-                    >{{ favorites.isFav('circle', work.circle) ? '−' : '+' }}</el-tag
-                  >
-                </div>
-              </div>
-              <div class="meta-line" v-if="work.actors.length">
-                <span class="label">声优</span>
-                <div class="values">
-                  <el-tag
-                    v-for="a in work.actors"
-                    :key="a"
-                    size="small"
-                    class="clickable tag-actor tag-favable"
-                    @click="goActor(a)"
-                    >{{ a }}<span class="fav-toggle" @click.stop="fav('actor', a)">{{
-                      favorites.isFav('actor', a) ? '−' : '+'
-                    }}</span></el-tag
-                  >
-                </div>
-              </div>
-              <div class="meta-line clickable" v-if="work.series" @click="goSeries(work.series)">
-                <span class="label">系列</span>
-                <span class="value">{{ work.series }}</span>
-              </div>
-              <div class="meta-line" v-if="work.tags.length">
-                <span class="label">标签</span>
-                <div class="values">
-                  <el-tag
-                    v-for="t in work.tags"
-                    :key="t.name + t.category"
-                    size="small"
-                    class="clickable tag-favable"
-                    :class="{
-                      'tag-custom': t.category === CUSTOM_TAG,
-                      'tag-genre': t.category !== CUSTOM_TAG,
-                    }"
-                    @click="goTag(t.name)"
-                    >{{ t.name }}<span
-                      class="fav-toggle"
-                      @click.stop="fav('tag', t.name, t.category)"
-                      >{{ favorites.isFav('tag', t.name, t.category) ? '−' : '+' }}</span
-                    ></el-tag
-                  >
-                </div>
-              </div>
+            <div class="meta-row" v-if="work.release_date">
+              <span class="label">发售日</span>{{ work.release_date }}
+            </div>
+            <div class="meta-row clickable" v-if="work.series" @click="goSeries(work.series)">
+              <span class="label">系列</span><span class="value">{{ work.series }}</span>
+            </div>
+            <div class="meta-row" v-if="work.sales_count != null">
+              <span class="label">销量</span>{{ work.sales_count.toLocaleString() }}
+            </div>
+            <!-- 评分：rating 为 null 表示没抓到（不显示）；0 表示确实没有评分 -->
+            <div class="meta-row" v-if="work.rating != null">
+              <span class="label">评分</span>
+              <template v-if="work.rating > 0">
+                <span class="rating">
+                  <span class="rating-star">★</span>{{ formatRating(work.rating) }}
+                </span>
+                <span v-if="work.rating_count != null" class="rating-note">{{
+                  formatRatingNote(work.rating_count)
+                }}</span>
+              </template>
+              <span v-else class="rating-note">暂无评分</span>
+            </div>
+            <!-- 价格：null 表示没抓到（不显示）；0 表示确实免费 -->
+            <div class="meta-row" v-if="work.price != null">
+              <span class="label">价格</span>{{ formatPrice(work.price) }}
+            </div>
+            <div class="meta-row" v-if="work.actors.length">
+              <span class="label">声优</span>
+              <el-tag
+                v-for="a in work.actors"
+                :key="a"
+                size="small"
+                class="clickable tag-actor tag-favable"
+                @click="goActor(a)"
+                >{{ a }}<span class="fav-toggle" @click.stop="fav('actor', a)">{{
+                  favorites.isFav('actor', a) ? '−' : '+'
+                }}</span></el-tag
+              >
+            </div>
+            <div class="meta-row" v-if="work.tags.length">
+              <span class="label">类型</span>
+              <el-tag
+                v-for="t in work.tags"
+                :key="t.name + t.category"
+                size="small"
+                class="clickable tag-favable"
+                :class="{
+                  'tag-custom': t.category === CUSTOM_TAG,
+                  'tag-genre': t.category !== CUSTOM_TAG,
+                }"
+                @click="goTag(t.name)"
+                >{{ t.name }}<span
+                  class="fav-toggle"
+                  @click.stop="fav('tag', t.name, t.category)"
+                  >{{ favorites.isFav('tag', t.name, t.category) ? '−' : '+' }}</span
+                ></el-tag
+              >
             </div>
           </div>
         </div>
@@ -453,9 +432,9 @@ function onRecPointerDown(e: PointerEvent) {
 }
 .cover {
   /* 固定正方形：显式给宽高成比例，且不被 flex 拉伸成竖长条 */
-  width: 200px;
-  height: 200px;
-  flex: 0 0 200px;
+  width: 220px;
+  height: 220px;
+  flex: 0 0 220px;
   align-self: flex-start;
   border-radius: 10px;
   overflow: hidden;
@@ -480,64 +459,19 @@ function onRecPointerDown(e: PointerEvent) {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 8px;
 }
 .title {
-  margin: 0;
-  font-size: 22px;
-  line-height: 1.45;
+  margin: 0 0 6px;
+  font-size: 24px;
   font-weight: 700;
 }
-/* 数值字段：等宽多列，字段名小字在上，值在下 */
-.meta-grid {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 12px 16px;
-}
-.meta-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-.meta-cell .label {
-  font-size: 12px;
-}
-.meta-cell .value {
+.meta-row {
   font-size: 15px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-/* 文本 / 标签字段：字段名占「两字宽」一列，值紧跟其后，间距按内容收紧 */
-.meta-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.meta-line {
-  display: grid;
-  grid-template-columns: 2em minmax(0, 1fr);
-  align-items: center;
-  column-gap: 8px;
-  font-size: 15px;
-  min-height: 24px;
-  min-width: 0;
-}
-.meta-line .label {
-  font-size: 13px;
-}
-.meta-line .value {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.meta-line .values {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
   gap: 8px;
-  min-width: 0;
+  flex-wrap: wrap;
 }
 .label {
   /* 字段名：面板前景色的弱化版，随面板底色自动反色 */
@@ -608,7 +542,7 @@ function onRecPointerDown(e: PointerEvent) {
   font-weight: 700;
   cursor: pointer;
 }
-.meta-line.clickable:hover .value {
+.meta-row.clickable:hover {
   color: var(--accent);
 }
 /* 评分：星标用固定金色（评分语义色，不随主题变），数值加粗、评论数用弱化色 */
@@ -679,10 +613,6 @@ html.image-only .rec {
     width: 160px;
     height: 160px;
     flex-basis: 160px;
-  }
-  /* 窄屏多列挤成两列，字段名仍在上 */
-  .meta-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 </style>
