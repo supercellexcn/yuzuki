@@ -100,6 +100,19 @@
       <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
       <path d="M14 2v5h5" />
     </template>
+    <template v-else-if="name === 'text'">
+      <!-- 文本 / 字幕 / PDF：文件外形 + 两行文字 -->
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
+      <path d="M14 2v6h6" />
+      <path d="M8 13h8" />
+      <path d="M8 17h5" />
+    </template>
+    <template v-else-if="name === 'archive'">
+      <!-- 压缩包：上盖 + 箱体 + 拉链条 -->
+      <rect x="2" y="4" width="20" height="5" rx="1" />
+      <path d="M4 9v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9" />
+      <path d="M10 13h4" />
+    </template>
   </svg>
 </template>
 

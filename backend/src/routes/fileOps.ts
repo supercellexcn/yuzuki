@@ -232,6 +232,7 @@ fileOpsRouter.get('/works/:rj/fs/tree', (req, res) => {
           name: e.name,
           rel: childRel,
           type: 'file',
+          ext: path.extname(e.name).slice(1).toLowerCase(),
           size: st?.size || 0,
           mtime: st ? st.mtime.toISOString() : '',
           children: [],

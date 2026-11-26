@@ -378,6 +378,8 @@ export interface FsNode {
   name: string
   rel: string
   type: 'dir' | 'file'
+  /** 文件扩展名（小写，不含点），用于按类型区分图标 */
+  ext?: string
   size?: number
   mtime?: string
   children: FsNode[]

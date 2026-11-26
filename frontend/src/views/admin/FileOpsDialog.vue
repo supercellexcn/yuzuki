@@ -62,7 +62,7 @@
           >
             {{ row.node.type === 'dir' && row.node.children.length ? (expanded.has(row.node.rel) ? '▾' : '▸') : '' }}
           </span>
-          <span class="node-icon">{{ row.node.type === 'dir' ? '📁' : '📄' }}</span>
+          <SidebarIcon :name="nodeIconName(row.node)" class="node-icon" :class="`ic-${nodeIconName(row.node)}`" />
           <span class="node-name" :title="row.node.name" @click="toggle(row.node)">{{ row.node.name }}</span>
         </span>
         <span class="col-size">{{ row.node.type === 'dir' ? '—' : formatSize(row.node.size || 0) }}</span>
@@ -138,6 +138,7 @@ import { computed, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { fsCopy, fsDirTree, fsDownloadUrl, fsFullTree, fsMove, fsRename, fsZipUrl } from '../../api'
 import type { FsDirNode, FsNode } from '../../api/types'
+import SidebarIcon from '../../components/SidebarIcon.vue'
 
 const props = defineProps<{ modelValue: boolean; rj: string }>()
 const emit = defineEmits<{
@@ -221,17 +222,32 @@ function formatTime(v: string): string {
   return d.toLocaleString()
 }
 
+/** 文件类型 → 线性图标名（复用作品详情 / 侧边栏那套侧边栏图标包） */
+const TYPE_ICONS: Array<[string, string[]]> = [
+  ['music', ['mp3', 'wav', 'flac', 'm4a', 'aac', 'ogg', 'opus', 'wma', 'aif', 'aiff', 'ape', 'dsf', 'dff', 'alac']],
+  ['image', ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'avif', 'tif', 'tiff', 'svg', 'ico', 'heic']],
+  ['video', ['mp4', 'mkv', 'avi', 'mov', 'webm', 'wmv', 'flv', 'm4v', 'ts']],
+  ['text', ['txt', 'md', 'json', 'xml', 'html', 'htm', 'csv', 'log', 'srt', 'lrc', 'vtt', 'ass', 'ssa', 'ini', 'yml', 'yaml', 'pdf']],
+  ['archive', ['zip', 'rar', '7z', 'tar', 'gz', 'bz2', 'xz']],
+]
+
+function nodeIconName(node: FsNode): string {
+  if (node.type === 'dir') return 'folder'
+  const ext = (node.ext || node.name.split('.').pop() || '').toLowerCase()
+  for (const [icon, exts] of TYPE_ICONS) {
+    if (exts.includes(ext)) return icon
+  }
+  return 'file'
+}
+
 async function loadTree(opts: { keepExpand?: boolean; keepSelection?: boolean } = {}) {
   loading.value = true
   try {
     const res = await fsFullTree(props.rj)
     rootName.value = res.root_name
     tree.value = res.children
-    if (!opts.keepExpand) {
-      const dirs = new Set<string>([''])
-      collectDirs(res.children, dirs)
-      expanded.value = dirs
-    }
+    // 默认只展开作品根目录，子文件夹由用户自己点开
+    if (!opts.keepExpand) expanded.value = new Set([''])
     if (!opts.keepSelection) selected.value = new Set()
   } catch (e) {
     ElMessage.error('读取目录失败：' + (e as Error).message)
@@ -545,9 +561,11 @@ async function downloadAll() {
   overflow: auto;
   padding: 2px 0;
   position: relative;
+  /* 连接线用高对比浅色（深色面板上反色），不然 #2a2e37 几乎看不见 */
+  --tree-line: rgba(255, 255, 255, 0.34);
 }
 .fs-row:hover {
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(255, 255, 255, 0.06);
 }
 .fs-row.is-root {
   font-weight: 600;
@@ -576,7 +594,7 @@ async function downloadAll() {
   left: 7px;
   top: 0;
   bottom: 0;
-  border-left: 1px solid var(--border);
+  border-left: 1px solid var(--tree-line);
 }
 .elbow::before {
   content: '';
@@ -584,7 +602,7 @@ async function downloadAll() {
   left: 7px;
   top: 0;
   bottom: 0;
-  border-left: 1px solid var(--border);
+  border-left: 1px solid var(--tree-line);
 }
 .elbow.last::before {
   bottom: 50%;
@@ -595,23 +613,63 @@ async function downloadAll() {
   left: 7px;
   top: 50%;
   width: 9px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--tree-line);
+}
+/* 操作按钮反色：深色底上用浅色字，悬停再转主题色 */
+.col-act :deep(.el-button.is-link) {
+  color: var(--text);
+  font-weight: 500;
+  opacity: 0.85;
+  padding: 2px 4px;
+}
+.col-act :deep(.el-button.is-link:hover) {
+  color: var(--accent);
+  opacity: 1;
+  background: rgba(110, 168, 254, 0.14);
+  border-radius: 4px;
 }
 .toggle {
   width: 14px;
   flex: 0 0 14px;
   text-align: center;
-  color: var(--muted);
+  color: var(--text);
+  opacity: 0.8;
   cursor: pointer;
   user-select: none;
-  font-size: 11px;
+  font-size: 12px;
 }
 .toggle.empty {
   cursor: default;
+  opacity: 0;
 }
+/* 图标沿用侧边栏 / 作品详情那套线性图标包，并按类型上色以便区分 */
 .node-icon {
-  margin-right: 6px;
-  font-size: 13px;
+  width: 15px;
+  height: 15px;
+  margin-right: 7px;
+  flex: 0 0 15px;
+  color: var(--muted);
+}
+.ic-music {
+  color: #8db8ff;
+}
+.ic-image {
+  color: #7dd6a4;
+}
+.ic-video {
+  color: #f0a868;
+}
+.ic-text {
+  color: #cfd8e6;
+}
+.ic-archive {
+  color: #e2c76b;
+}
+.ic-folder {
+  color: #a8b8cf;
+}
+.ic-file {
+  color: var(--muted);
 }
 .node-name {
   overflow: hidden;
