@@ -41,9 +41,9 @@
       >
         <el-option v-for="o in TRANS_OPTIONS" :key="o.value" :value="o.value" :label="o.label" />
       </el-select>
-      <el-button :loading="loading" @click="load">刷新</el-button>
+      <el-button class="ghost-btn" :loading="loading" @click="load">刷新</el-button>
       <div class="filter-spacer" />
-      <el-button @click="logVisible = true">操作日志</el-button>
+      <el-button class="ghost-btn" @click="logVisible = true">操作日志</el-button>
     </div>
 
     <!-- 表格 -->
@@ -417,6 +417,22 @@ onMounted(async () => {
 }
 .filter-spacer {
   flex: 1;
+}
+/*
+ * 刷新 / 操作日志：EP 处于浅色主题，默认按钮是半透明白底 + 深灰字，在一片深色面板
+ * 与深色表格里显得突兀。改成透明底 + 浅色字（反色），悬停转主题色，与其他控件的
+ * 反色处理保持一致。
+ */
+.ghost-btn {
+  --el-button-bg-color: transparent;
+  --el-button-text-color: var(--panel-fg);
+  --el-button-border-color: rgba(255, 255, 255, 0.2);
+  --el-button-hover-bg-color: rgba(255, 255, 255, 0.08);
+  --el-button-hover-text-color: var(--accent);
+  --el-button-hover-border-color: var(--accent);
+  --el-button-active-bg-color: rgba(255, 255, 255, 0.12);
+  --el-button-active-text-color: var(--accent);
+  --el-button-active-border-color: var(--accent);
 }
 .table {
   width: 100%;

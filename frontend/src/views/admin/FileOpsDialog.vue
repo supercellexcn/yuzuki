@@ -70,9 +70,7 @@
         <span class="col-act">
           <el-button link size="small" @click="renameNode(row.node)">改名</el-button>
           <template v-if="row.node.rel !== ''">
-            <el-button v-if="row.node.type === 'dir'" link size="small" @click="openPicker(row.node, 'move')">
-              移动
-            </el-button>
+            <el-button link size="small" @click="openPicker(row.node, 'move')">移动</el-button>
             <el-button link size="small" @click="openPicker(row.node, 'copy')">复制</el-button>
           </template>
           <el-button v-if="row.node.rel !== ''" link size="small" @click="downloadNode(row.node)">
