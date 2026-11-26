@@ -11,36 +11,6 @@
         @clear="onFilterChange"
       />
       <el-select
-        v-model="filters.circle"
-        placeholder="全部社团"
-        filterable
-        clearable
-        style="width: 180px"
-        @change="onFilterChange"
-      >
-        <el-option v-for="c in circles" :key="c.name" :value="c.name" :label="`${c.name}（${c.count}）`" />
-      </el-select>
-      <el-select
-        v-model="filters.series"
-        placeholder="全部系列"
-        filterable
-        clearable
-        style="width: 180px"
-        @change="onFilterChange"
-      >
-        <el-option v-for="s in series" :key="s.name" :value="s.name" :label="`${s.name}（${s.count}）`" />
-      </el-select>
-      <el-select
-        v-model="filters.actor"
-        placeholder="全部声优"
-        filterable
-        clearable
-        style="width: 180px"
-        @change="onFilterChange"
-      >
-        <el-option v-for="a in actors" :key="a.name" :value="a.name" :label="`${a.name}（${a.count}）`" />
-      </el-select>
-      <el-select
         v-model="filters.tag"
         placeholder="全部标签"
         filterable
@@ -61,6 +31,15 @@
         @change="onFilterChange"
       >
         <el-option v-for="f in MISSING_FIELD_OPTIONS" :key="f" :value="f" :label="MISSING_FIELD_LABELS[f]" />
+      </el-select>
+      <el-select
+        v-model="filters.trans"
+        placeholder="简繁翻译"
+        clearable
+        style="width: 170px"
+        @change="onFilterChange"
+      >
+        <el-option v-for="o in TRANS_OPTIONS" :key="o.value" :value="o.value" :label="o.label" />
       </el-select>
       <el-button :loading="loading" @click="load">刷新</el-button>
       <div class="filter-spacer" />
@@ -187,24 +166,13 @@ import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   getAdminWorks,
-  getAdminCircles,
-  getAdminActors,
-  getAdminSeries,
   getAdminTags,
   setWorkHidden,
   syncAdminWork,
   authedUrl,
 } from '../../api'
 import { CUSTOM_TAG, DL_STATUS_LABELS, MISSING_FIELD_LABELS, MISSING_FIELD_OPTIONS } from '../../api/types'
-import type {
-  AdminWork,
-  AdminCircle,
-  AdminActor,
-  AdminSeries,
-  AdminTag,
-  DlFetchStatus,
-  MissingField,
-} from '../../api/types'
+import type { AdminWork, AdminTag, DlFetchStatus, MissingField } from '../../api/types'
 import { useLibraryStore } from '../../stores/library'
 import { useAdminPageSize } from '../../composables/useAdminPageSize'
 import CoverDialog from './CoverDialog.vue'
@@ -221,11 +189,16 @@ const page = ref(1)
 const loading = ref(false)
 const coverVersion = ref(0)
 
-const filters = reactive({ q: '', circle: '', series: '', actor: '', tag: '', missing: [] as MissingField[] })
-const circles = ref<AdminCircle[]>([])
-const series = ref<AdminSeries[]>([])
-const actors = ref<AdminActor[]>([])
+const filters = reactive({ q: '', tag: '', missing: [] as MissingField[], trans: '' })
 const tags = ref<AdminTag[]>([])
+
+/** 简繁翻译筛选：默认不选 = 不筛选 */
+const TRANS_OPTIONS = [
+  { value: 'hans', label: '有简中翻译' },
+  { value: 'hant', label: '有繁中翻译' },
+  { value: 'any', label: '简中或繁中（有任一）' },
+  { value: 'both', label: '简中 + 繁中都有' },
+]
 
 const coverVisible = ref(false)
 const coverRj = ref('')
@@ -324,16 +297,7 @@ function lastScanHint(row: AdminWork): string {
 
 async function loadOptions() {
   try {
-    const [c, s, a, t] = await Promise.all([
-      getAdminCircles(),
-      getAdminSeries(),
-      getAdminActors(),
-      getAdminTags(),
-    ])
-    circles.value = c
-    series.value = s
-    actors.value = a
-    tags.value = t
+    tags.value = await getAdminTags()
   } catch {
     /* 忽略 */
   }
@@ -344,11 +308,9 @@ async function load() {
   try {
     const res = await getAdminWorks({
       q: filters.q || undefined,
-      circle: filters.circle || undefined,
-      series: filters.series || undefined,
-      actor: filters.actor || undefined,
       tag: filters.tag || undefined,
       missing: filters.missing.length ? filters.missing.join(',') : undefined,
+      trans: filters.trans || undefined,
       page: page.value,
       pageSize: pageSize.value,
     })

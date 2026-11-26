@@ -46,6 +46,7 @@ adminRouter.get('/works', (req, res) => {
   const actor = String(req.query.actor || '').trim()
   const series = String(req.query.series || '').trim()
   const tag = String(req.query.tag || '').trim()
+  const trans = String(req.query.trans || '').trim()
   const missing = String(req.query.missing || '')
     .split(',')
     .map((s) => s.trim())
@@ -80,6 +81,15 @@ adminRouter.get('/works', (req, res) => {
       'EXISTS(SELECT 1 FROM work_tags wt JOIN tags t ON t.id = wt.tag_id WHERE wt.work_id = w.id AND t.name = ?)'
     )
     params.push(tag)
+  }
+  // 简繁翻译筛选：hans / hant / any（有任一）/ both（都有）
+  if (trans) {
+    const hans = `EXISTS(SELECT 1 FROM work_translations wt WHERE wt.work_id = w.id AND wt.language = 'zh-Hans')`
+    const hant = `EXISTS(SELECT 1 FROM work_translations wt WHERE wt.work_id = w.id AND wt.language = 'zh-Hant')`
+    if (trans === 'hans') where.push(hans)
+    else if (trans === 'hant') where.push(hant)
+    else if (trans === 'any') where.push(`(${hans} OR ${hant})`)
+    else if (trans === 'both') where.push(`(${hans} AND ${hant})`)
   }
   // 信息缺失筛选：勾选多项时为「缺任意一项」；评分 / 评论数为 0 属于正常，不参与缺失判定
   const missingConds = missing.map((k) => MISSING_COND[k]).filter(Boolean)

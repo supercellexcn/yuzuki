@@ -330,12 +330,11 @@ export function mediaUrl(rj: string, fileId: number): string {
 // ---- 管理功能 ----
 export async function getAdminWorks(params: {
   q?: string
-  circle?: string
-  actor?: string
-  series?: string
   tag?: string
   /** 逗号分隔的缺失项，命中「缺任意一项」的作品 */
   missing?: string
+  /** 简繁翻译筛选：hans | hant | any | both（不传 = 不筛选） */
+  trans?: string
   page?: number
   pageSize?: number
 }): Promise<AdminWorksResponse> {
