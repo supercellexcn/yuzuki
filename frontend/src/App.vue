@@ -448,6 +448,31 @@ html.has-acrylic .el-table {
   /* 悬停态改半透明叠加，避免一块不透明色盖住毛玻璃 */
   --el-table-row-hover-bg-color: rgba(255, 255, 255, 0.06);
 }
+/* ---- 作品卡片「壁纸窗口」 ---- */
+/*
+ * 有壁纸、面板模糊 > 0、面板确实半透明时（桌面端），useAppearance 会给 <html> 加
+ * .card-window：卡片信息区的背景不再是实时 backdrop-filter，而是预先烘焙好的
+ * 「壁纸 ∘ 壁纸模糊 ∘ 面板模糊 ∘ saturate」图 —— 取景与 body::before 完全一致
+ * （同尺寸、同 cover、同 -48px 外扩）。background-attachment: fixed 让这张图相对
+ * 视口固定，卡片就成了壁纸上的窗口：滚动时窗口本身在动、图不动，不需要任何模糊重采样。
+ * 顶层再叠一层 --card-window-overlay（面板色 ∘ 主题色淡叠合成色），与旧卡片底色等价。
+ */
+html.card-window .work-card > .meta {
+  background-image:
+    linear-gradient(var(--card-window-overlay, transparent), var(--card-window-overlay, transparent)),
+    var(--wallpaper-panel-image, none);
+  background-size:
+    100% 100%,
+    var(--wallpaper-w, calc(100% + 96px)) var(--wallpaper-h, calc(100vh + 96px));
+  background-position: 0 0, -48px -48px;
+  background-repeat: no-repeat, no-repeat;
+  background-attachment: scroll, fixed;
+  /*
+   * Chromium 对 `background-attachment: fixed` 在 overflow:hidden + 圆角下的裁切
+   * 不可靠（底角可能露直角），用 clip-path 按同样的圆角再裁一次兜底。
+   */
+  clip-path: inset(0 round 0 0 9px 9px);
+}
 /*
  * Element Plus 会给整张表格补一条 1px 底边框（`.el-table__inner-wrapper::before`，
  * 颜色取浅色主题的 --el-table-border-color ≈ #ebeef5）。压在深色毛玻璃上就是一条

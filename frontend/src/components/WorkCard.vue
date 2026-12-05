@@ -195,11 +195,19 @@ function onSeriesClick(e: MouseEvent) {
   border-radius: 10px;
   /* 火焰要压在卡片上边框外侧，所以不能整卡裁剪；圆角交给封面 / 信息区各自处理 */
   position: relative;
+  /* 悬停上浮用 top 位移（见下方 transition 注释），给个显式初值才能过渡 */
+  top: 0;
   overflow: visible;
   /* overflow 变成 visible 后，flex 项默认会按内容最小宽度撑开；这里强制以固定宽度为准 */
   min-width: 0;
   cursor: pointer;
-  transition: transform var(--anim-duration), border-color var(--anim-duration);
+  /*
+   * 悬停上浮用 top 而不是 transform：卡片信息区在「壁纸窗口」模式下用
+   * background-attachment: fixed 取景，祖先一旦有 transform 就会把 fixed 背景的
+   * 包含块从视口换成卡片本身，整块背景立刻错位。relative + top 只移动盒子、
+   * 不建立包含块，窗口图仍然固定在壁纸上。
+   */
+  transition: top var(--anim-duration), border-color var(--anim-duration);
   display: flex;
   flex-direction: column;
   /*
@@ -209,7 +217,7 @@ function onSeriesClick(e: MouseEvent) {
    */
 }
 .work-card:hover {
-  transform: translateY(-2px);
+  top: -2px;
   border-color: var(--accent);
 }
 .cover {
