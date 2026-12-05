@@ -471,7 +471,7 @@ html.card-window .work-card > .meta {
    * Chromium 对 `background-attachment: fixed` 在 overflow:hidden + 圆角下的裁切
    * 不可靠（底角可能露直角），用 clip-path 按同样的圆角再裁一次兜底。
    */
-  clip-path: inset(0 round 0 0 9px 9px);
+  clip-path: inset(0 round 0 0 10px 10px);
 }
 /*
  * Element Plus 会给整张表格补一条 1px 底边框（`.el-table__inner-wrapper::before`，
@@ -795,7 +795,7 @@ html.image-only .work-card .meta {
  * 于是封面的方角会从卡片底部圆角里伸出来。这里给封面补上底部圆角。
  */
 html.image-only .work-card .cover {
-  border-radius: 9px;
+  border-radius: 10px;
 }
 /*
  * 播放历史卡片是例外：图片模式下不收起信息区，而是只显示「播放时间 播放时长」一行
@@ -808,7 +808,7 @@ html.image-only .work-card.history-card .meta {
   padding-bottom: 10px;
 }
 html.image-only .work-card.history-card .cover {
-  border-radius: 9px 9px 0 0;
+  border-radius: 10px 10px 0 0;
 }
 /*
  * 控件（输入框 / 按钮 / 下拉）的底色由 useAppearance 覆盖 Element Plus 的

@@ -191,7 +191,6 @@ function onSeriesClick(e: MouseEvent) {
 <style scoped>
 .work-card {
   background: var(--panel);
-  border: 1px solid var(--border);
   border-radius: 10px;
   /* 火焰要压在卡片上边框外侧，所以不能整卡裁剪；圆角交给封面 / 信息区各自处理 */
   position: relative;
@@ -207,7 +206,7 @@ function onSeriesClick(e: MouseEvent) {
    * 包含块从视口换成卡片本身，整块背景立刻错位。relative + top 只移动盒子、
    * 不建立包含块，窗口图仍然固定在壁纸上。
    */
-  transition: top var(--anim-duration), border-color var(--anim-duration);
+  transition: top var(--anim-duration);
   display: flex;
   flex-direction: column;
   /*
@@ -218,14 +217,13 @@ function onSeriesClick(e: MouseEvent) {
 }
 .work-card:hover {
   top: -2px;
-  border-color: var(--accent);
 }
 .cover {
   aspect-ratio: 1 / 1;
   background: #0d0f12;
   overflow: hidden;
   position: relative;
-  border-radius: 9px 9px 0 0;
+  border-radius: 10px 10px 0 0;
 }
 .cover img {
   width: 100%;
@@ -356,7 +354,7 @@ function onSeriesClick(e: MouseEvent) {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  border-radius: 0 0 9px 9px;
+  border-radius: 0 0 10px 10px;
   /* 卡片下半部分底色：由主题色决定 */
   background: var(--card-meta-bg);
   /*
