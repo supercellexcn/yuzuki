@@ -400,23 +400,19 @@ function scrollToTop() {
 }
 /* ---- 亚克力毛玻璃 ---- */
 /*
- * 面板：作品卡片、导航栏、侧栏、底部播放栏、移动圆盘、全屏播放器、详情信息区、
+ * 面板：导航栏、侧栏、底部播放栏、移动圆盘、全屏播放器、详情信息区、
  * 设置卡片、登录卡、文件列表等大色块。面板模糊 > 0 时由 useAppearance 给 <html>
  * 加 .has-acrylic（0 强度不启用，省合成层）。没有壁纸时，滚动到面板后面的内容
  * 同样会被 backdrop-filter 模糊。高光渐变让玻璃有厚度，而不是一片均色。
+ * 作品卡片不参与：卡片只用「半透明面板底 + 主题色淡叠」透出壁纸（普通透明），
+ * 不挂 backdrop-filter 与高光渐变 —— 卡片数量多，逐张模糊会多出大量合成层，
+ * 封面又是不透明图片，根节点上的模糊结果本来就会被完全挡住。
  */
 html.has-acrylic .topbar,
 html.has-acrylic .sidebar,
 html.has-acrylic .sidebar-user-menu,
 html.has-acrylic .bottom-player,
 html.has-acrylic .mobile-dock,
-/*
- * 作品卡片：毛玻璃只挂在卡片下半部分的信息区 .meta 上，封面区不参与。
- * 封面是不透明图片，模糊挂在卡片根节点时那块结果会被完全挡住、纯属白算；
- * 图片模式下封面就是整张卡，等于 100% 浪费。挂到 .meta 后，图片模式把信息区
- * 收成 0 高，模糊工作量同步归零，视觉与原来完全一致（高光渐变原本也只在信息区可见）。
- */
-html.has-acrylic .work-card > .meta,
 html.has-acrylic .pl-panel,
 html.has-acrylic .header,
 /* 系统设置里的子卡片是透明分隔行，叠加 backdrop-filter 会在壁纸上透出一块色斑 */

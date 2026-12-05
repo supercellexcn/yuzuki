@@ -203,13 +203,9 @@ function onSeriesClick(e: MouseEvent) {
   display: flex;
   flex-direction: column;
   /*
-   * 卡片本身不做亚克力磨砂：磨砂只挂在下方信息区 .meta（见 App.vue 的
-   * html.has-acrylic .work-card > .meta）。封面区是不透明图片，挂在根节点上的
-   * 模糊结果会被完全挡住，属于纯浪费（图片模式下封面就是整张卡，等于 100% 白算）。
-   * 注意：backdrop-filter 会强制该元素单独成为一个合成层；与 overflow:hidden +
-   * border-radius 的裁剪叠加后，离屏卡片在切换图片模式（整体布局变化）后滚动进视野时
-   * 曾出现过「没有圆角 / 封面图不显示」的残影。因此该效果默认强度适中，
-   * 用户把「面板模糊」调到 0 即可完全关闭。
+   * 卡片不做亚克力磨砂，只用半透明面板底（--panel）透出壁纸，即普通透明效果：
+   * 信息区也不再挂 backdrop-filter。卡片数量多，逐层模糊会多出大量合成层，且与
+   * overflow + border-radius 叠加时曾出现过「没有圆角 / 封面图不显示」的残影。
    */
 }
 .work-card:hover {
@@ -356,8 +352,7 @@ function onSeriesClick(e: MouseEvent) {
   /* 卡片下半部分底色：由主题色决定 */
   background: var(--card-meta-bg);
   /*
-   * 亚克力磨砂由全局 html.has-acrylic 挂在这一层（见 App.vue）；图片模式下这块被
-   * max-height 收成 0 高，模糊工作量随之归零 —— 封面区本来就不需要模糊。
+   * 这一层不再挂亚克力磨砂（见 App.vue 的说明），只有半透明底色，壁纸直接透出。
    */
   /*
    * 网格里同一行的卡片会被拉成等高，而内容少的卡片信息区本来会矮一截，
