@@ -49,7 +49,6 @@
     <!-- 表格：高度锁定为列表区域可用高度，滚动只发生在表格内部（表头固定、分页常驻可见） -->
     <div ref="tableWrap" class="table-wrap">
       <el-table
-        v-contrast.surface
         :data="items"
         v-loading="loading"
         :height="tableHeight"
@@ -65,6 +64,8 @@
             :src="authedUrl(row.cover_url + (coverVersion ? '?v=' + coverVersion : ''))"
             class="cover-thumb"
             :alt="row.rj_code"
+            loading="lazy"
+            decoding="async"
           />
           <div v-else class="no-cover">{{ row.rj_code }}</div>
         </template>
