@@ -206,7 +206,7 @@ function onSeriesClick(e: MouseEvent) {
    * 包含块从视口换成卡片本身，整块背景立刻错位。relative + top 只移动盒子、
    * 不建立包含块，窗口图仍然固定在壁纸上。
    */
-  transition: top var(--anim-duration);
+  transition: top var(--anim-duration), box-shadow var(--anim-duration);
   display: flex;
   flex-direction: column;
   /*
@@ -217,6 +217,11 @@ function onSeriesClick(e: MouseEvent) {
 }
 .work-card:hover {
   top: -2px;
+  /*
+   * 悬停描边用外扩 box-shadow 而不是 border：border 会占 1px 盒内空间，
+   * 悬停时封面与信息区会往外跳 1px；box-shadow 只画在盒外，不参与布局。
+   */
+  box-shadow: 0 0 0 1px var(--accent);
 }
 .cover {
   aspect-ratio: 1 / 1;
