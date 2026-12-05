@@ -252,6 +252,14 @@ function computeVars(el: HTMLElement, mode: Mode, box: { w: number; h: number })
 
 let boxCache = { w: 0, h: 0 }
 
+/**
+ * 上一次写进元素内联样式的变量值。
+ * 滚动每帧都会重算一遍，但大部分时候结果完全没变 —— 直接 setProperty 会让该元素
+ * 及其整棵子树重新计算样式（管理页表格几百个单元格就是被这一下拖卡的），
+ * 所以值一样就跳过写入。
+ */
+const lastWritten = new WeakMap<HTMLElement, Record<string, string>>()
+
 function readBox(): { w: number; h: number } {
   const w = parseFloat(readVar('--wallpaper-w')) || window.innerWidth + WALLPAPER_BLEED * 2
   const h = parseFloat(readVar('--wallpaper-h')) || window.innerHeight + WALLPAPER_BLEED * 2
@@ -271,7 +279,21 @@ function schedule(): void {
       if (vars) batch.push([el, vars])
     }
     for (const [el, vars] of batch) {
-      for (const k in vars) el.style.setProperty(k, vars[k])
+      const prev = lastWritten.get(el)
+      if (prev) {
+        let changed = false
+        for (const k in vars) {
+          if (prev[k] !== vars[k]) {
+            el.style.setProperty(k, vars[k])
+            prev[k] = vars[k]
+            changed = true
+          }
+        }
+        if (changed) lastWritten.set(el, prev)
+      } else {
+        for (const k in vars) el.style.setProperty(k, vars[k])
+        lastWritten.set(el, { ...vars })
+      }
     }
   })
 }

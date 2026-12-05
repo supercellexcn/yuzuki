@@ -400,23 +400,19 @@ function scrollToTop() {
 }
 /* ---- 亚克力毛玻璃 ---- */
 /*
- * 面板：作品卡片、导航栏、侧栏、底部播放栏、移动圆盘、全屏播放器、详情信息区、
+ * 面板：导航栏、侧栏、底部播放栏、移动圆盘、全屏播放器、详情信息区、
  * 设置卡片、登录卡、文件列表等大色块。面板模糊 > 0 时由 useAppearance 给 <html>
  * 加 .has-acrylic（0 强度不启用，省合成层）。没有壁纸时，滚动到面板后面的内容
  * 同样会被 backdrop-filter 模糊。高光渐变让玻璃有厚度，而不是一片均色。
+ * 作品卡片不参与：卡片只用「半透明面板底 + 主题色淡叠」透出壁纸（普通透明），
+ * 不挂 backdrop-filter 与高光渐变 —— 卡片数量多，逐张模糊会多出大量合成层，
+ * 封面又是不透明图片，根节点上的模糊结果本来就会被完全挡住。
  */
 html.has-acrylic .topbar,
 html.has-acrylic .sidebar,
 html.has-acrylic .sidebar-user-menu,
 html.has-acrylic .bottom-player,
 html.has-acrylic .mobile-dock,
-/*
- * 作品卡片：毛玻璃只挂在卡片下半部分的信息区 .meta 上，封面区不参与。
- * 封面是不透明图片，模糊挂在卡片根节点时那块结果会被完全挡住、纯属白算；
- * 图片模式下封面就是整张卡，等于 100% 浪费。挂到 .meta 后，图片模式把信息区
- * 收成 0 高，模糊工作量同步归零，视觉与原来完全一致（高光渐变原本也只在信息区可见）。
- */
-html.has-acrylic .work-card > .meta,
 html.has-acrylic .pl-panel,
 html.has-acrylic .header,
 /* 系统设置里的子卡片是透明分隔行，叠加 backdrop-filter 会在壁纸上透出一块色斑 */
@@ -451,6 +447,31 @@ html.has-acrylic .el-table {
   --el-table-header-bg-color: transparent;
   /* 悬停态改半透明叠加，避免一块不透明色盖住毛玻璃 */
   --el-table-row-hover-bg-color: rgba(255, 255, 255, 0.06);
+}
+/* ---- 作品卡片「壁纸窗口」 ---- */
+/*
+ * 有壁纸、面板模糊 > 0、面板确实半透明时（桌面端），useAppearance 会给 <html> 加
+ * .card-window：卡片信息区的背景不再是实时 backdrop-filter，而是预先烘焙好的
+ * 「壁纸 ∘ 壁纸模糊 ∘ 面板模糊 ∘ saturate」图 —— 取景与 body::before 完全一致
+ * （同尺寸、同 cover、同 -48px 外扩）。background-attachment: fixed 让这张图相对
+ * 视口固定，卡片就成了壁纸上的窗口：滚动时窗口本身在动、图不动，不需要任何模糊重采样。
+ * 顶层再叠一层 --card-window-overlay（面板色 ∘ 主题色淡叠合成色），与旧卡片底色等价。
+ */
+html.card-window .work-card > .meta {
+  background-image:
+    linear-gradient(var(--card-window-overlay, transparent), var(--card-window-overlay, transparent)),
+    var(--wallpaper-panel-image, none);
+  background-size:
+    100% 100%,
+    var(--wallpaper-w, calc(100% + 96px)) var(--wallpaper-h, calc(100vh + 96px));
+  background-position: 0 0, -48px -48px;
+  background-repeat: no-repeat, no-repeat;
+  background-attachment: scroll, fixed;
+  /*
+   * Chromium 对 `background-attachment: fixed` 在 overflow:hidden + 圆角下的裁切
+   * 不可靠（底角可能露直角），用 clip-path 按同样的圆角再裁一次兜底。
+   */
+  clip-path: inset(0 round 0 0 10px 10px);
 }
 /*
  * Element Plus 会给整张表格补一条 1px 底边框（`.el-table__inner-wrapper::before`，
@@ -774,7 +795,7 @@ html.image-only .work-card .meta {
  * 于是封面的方角会从卡片底部圆角里伸出来。这里给封面补上底部圆角。
  */
 html.image-only .work-card .cover {
-  border-radius: 9px;
+  border-radius: 10px;
 }
 /*
  * 播放历史卡片是例外：图片模式下不收起信息区，而是只显示「播放时间 播放时长」一行
@@ -787,7 +808,7 @@ html.image-only .work-card.history-card .meta {
   padding-bottom: 10px;
 }
 html.image-only .work-card.history-card .cover {
-  border-radius: 9px 9px 0 0;
+  border-radius: 10px 10px 0 0;
 }
 /*
  * 控件（输入框 / 按钮 / 下拉）的底色由 useAppearance 覆盖 Element Plus 的

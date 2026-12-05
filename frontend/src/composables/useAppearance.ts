@@ -253,6 +253,125 @@ function syncWallpaperSize(): void {
   root.style.setProperty('--wallpaper-h', `${maxWallpaperH + 96}px`)
 }
 
+// ---- 作品卡片「壁纸窗口」----
+/**
+ * 卡片信息区原本挂 backdrop-filter，二十多张卡每帧都要对背后的壁纸重采样。
+ * 现在改成「预烘焙 + 视口固定背景」：把「壁纸 ∘ 壁纸模糊 ∘ 面板模糊 ∘ saturate」
+ * 一次算成一张与壁纸层完全同取景的图，卡片用 background-attachment: fixed 把它
+ * 贴在视口上 —— 卡片就是壁纸上的一个窗口，滚动时只移动窗口本身，不做任何模糊计算。
+ *
+ * 只在桌面（精确指针）启用：fixed 背景在移动端浏览器的滚动合成表现不稳定，
+ * 移动端保留「普通半透明底」即可。
+ */
+const CARD_WINDOW_MEDIA = '(hover: hover) and (pointer: fine)'
+/** 降采样比：模糊本身抹掉细节，缩一半再放大肉眼无差，烘焙成本降到 1/4。 */
+const CARD_WINDOW_SCALE = 0.5
+
+let cardWindowBlobUrl = ''
+let cardWindowKey = ''
+let cardWindowBakeTimer: ReturnType<typeof setTimeout> | undefined
+let cardWindowArgs: { url: string; panelBlur: number; wallpaperBlur: number } | null = null
+
+function cardWindowSupported(): boolean {
+  return typeof window !== 'undefined' && window.matchMedia(CARD_WINDOW_MEDIA).matches
+}
+
+function clearCardWindowImage(): void {
+  if (cardWindowBakeTimer) {
+    clearTimeout(cardWindowBakeTimer)
+    cardWindowBakeTimer = undefined
+  }
+  cardWindowKey = ''
+  cardWindowArgs = null
+  if (cardWindowBlobUrl) {
+    URL.revokeObjectURL(cardWindowBlobUrl)
+    cardWindowBlobUrl = ''
+  }
+  setVar('--wallpaper-panel-image', '')
+  document.documentElement.classList.remove('card-window')
+}
+
+/**
+ * 烘焙窗口图：取景参数必须与 body::before 完全一致（同尺寸、同 cover、同 -48px 外扩），
+ * 否则卡片窗口里的图会和外面错位，滚动时最明显。
+ * 模糊半径按「壁纸模糊 ∘ 面板模糊」两次高斯合成一次 sqrt(a²+b²)，比串行烘两次更锐也更省。
+ */
+function bakeCardWindowImage(url: string, panelBlur: number, wallpaperBlur: number): void {
+  const w = lastWallpaperW + 96
+  const h = maxWallpaperH + 96
+  if (lastWallpaperW <= 0 || maxWallpaperH <= 0) return
+  const cw = Math.max(1, Math.round(w * CARD_WINDOW_SCALE))
+  const ch = Math.max(1, Math.round(h * CARD_WINDOW_SCALE))
+  const img = new Image()
+  img.decoding = 'async'
+  img.onload = () => {
+    const iw = img.naturalWidth || img.width
+    const ih = img.naturalHeight || img.height
+    if (!iw || !ih) return
+    const canvas = document.createElement('canvas')
+    canvas.width = cw
+    canvas.height = ch
+    const ctx = canvas.getContext('2d')
+    // 旧 Safari 没有 canvas filter：直接放弃，卡片保持普通透明
+    if (!ctx || typeof ctx.filter !== 'string') return
+    const radius = Math.sqrt(wallpaperBlur * wallpaperBlur + panelBlur * panelBlur) * CARD_WINDOW_SCALE
+    /*
+     * 外扩一份 padding 再模糊，最后只裁中心的 cw×ch —— 模糊会采样到画布外的透明区，
+     * 不 padding 的话四周会发暗。注意 cover 必须按「可见区」cw/ch 计算，
+     * 不能按带 padding 的画布算，否则缩放比和 body::before 的 cover 对不上，窗口会错位。
+     */
+    const pad = Math.max(2, Math.ceil(radius * 3))
+    const big = document.createElement('canvas')
+    big.width = cw + pad * 2
+    big.height = ch + pad * 2
+    const bctx = big.getContext('2d')
+    if (!bctx) return
+    // 先铺一层页面底色：cover 通常有一边刚好贴边，外扩区域为空，不铺色 jpeg 边角会发黑
+    bctx.fillStyle = `rgb(${BG_BASE[0]}, ${BG_BASE[1]}, ${BG_BASE[2]})`
+    bctx.fillRect(0, 0, big.width, big.height)
+    const cover = Math.max(cw / iw, ch / ih)
+    const dw = iw * cover
+    const dh = ih * cover
+    bctx.filter = radius > 0.05 ? `blur(${radius.toFixed(2)}px) saturate(1.7)` : 'saturate(1.7)'
+    bctx.drawImage(img, (big.width - dw) / 2, (big.height - dh) / 2, dw, dh)
+    bctx.filter = 'none'
+    ctx.drawImage(big, pad, pad, cw, ch, 0, 0, cw, ch)
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) return
+        const next = URL.createObjectURL(blob)
+        if (cardWindowBlobUrl) URL.revokeObjectURL(cardWindowBlobUrl)
+        cardWindowBlobUrl = next
+        setVar('--wallpaper-panel-image', `url("${next}")`)
+        document.documentElement.classList.add('card-window')
+      },
+      'image/jpeg',
+      0.88
+    )
+  }
+  img.onerror = () => {
+    // 壁纸取不到就回退成普通透明
+    setVar('--wallpaper-panel-image', '')
+    cardWindowBlobUrl = ''
+    document.documentElement.classList.remove('card-window')
+  }
+  img.src = url
+}
+
+/** 防抖烘焙：拖动模糊滑杆 / resize 时只在停下后算一次。 */
+function scheduleCardWindowBake(): void {
+  const args = cardWindowArgs
+  if (!args) return
+  const key = `${args.url}|${lastWallpaperW}x${maxWallpaperH}|${args.panelBlur}|${args.wallpaperBlur}`
+  if (key === cardWindowKey && cardWindowBlobUrl) return
+  if (cardWindowBakeTimer) clearTimeout(cardWindowBakeTimer)
+  cardWindowBakeTimer = setTimeout(() => {
+    cardWindowBakeTimer = undefined
+    cardWindowKey = key
+    bakeCardWindowImage(args.url, args.panelBlur, args.wallpaperBlur)
+  }, 200)
+}
+
 export function useAppearance() {
   const settings = useSettingsStore()
   const isMobile = useIsMobile()
@@ -388,6 +507,40 @@ export function useAppearance() {
     // 作品卡片下半部分也由主题色决定
     setVar('--card-meta-bg', navRgb ? rgba(nav, CARD_META_ALPHA) : '')
 
+    // ---- 作品卡片「壁纸窗口」----
+    // 顶层色层 = 原来的「面板色 ∘ 主题色淡叠」合成成一层 rgba：烘焙图是不透明的壁纸，
+    // 盖上去的颜色必须和旧卡片底色等价，否则整块卡片会偏亮 / 偏色。
+    const metaAlpha = navRgb ? CARD_META_ALPHA : 0
+    const overlayAlpha = panelAlpha + metaAlpha * (1 - panelAlpha)
+    const overlayColor: RGB =
+      navRgb && overlayAlpha > 0
+        ? [
+            Math.round(
+              (panelMix[0] * panelAlpha + navRgb[0] * metaAlpha * (1 - panelAlpha)) / overlayAlpha
+            ),
+            Math.round(
+              (panelMix[1] * panelAlpha + navRgb[1] * metaAlpha * (1 - panelAlpha)) / overlayAlpha
+            ),
+            Math.round(
+              (panelMix[2] * panelAlpha + navRgb[2] * metaAlpha * (1 - panelAlpha)) / overlayAlpha
+            ),
+          ]
+        : panelMix
+    setVar(
+      '--card-window-overlay',
+      `rgba(${overlayColor[0]}, ${overlayColor[1]}, ${overlayColor[2]}, ${overlayAlpha.toFixed(3)})`
+    )
+    // 有壁纸、面板模糊 > 0、面板确实半透明时才启用（面板完全不透明时窗口图会被整块挡住）
+    const wallpaperBlurPx = Math.round(wallpaperBlur * 0.3)
+    const cardWindowOn =
+      cardWindowSupported() && Boolean(wallUrl) && panelBlur > 0 && panelAlpha < 0.999
+    if (cardWindowOn) {
+      cardWindowArgs = { url: wallUrl, panelBlur, wallpaperBlur: wallpaperBlurPx }
+      scheduleCardWindowBake()
+    } else {
+      clearCardWindowImage()
+    }
+
     // ---- 作品卡片正文取反 ----
     // 卡片表面色 = 面板表面色 ∘ 主题色淡叠（与 --card-meta-bg 同规格）；
     // 拿它和黑 / 白比对比度，谁高分用谁。
@@ -466,7 +619,11 @@ export function useAppearance() {
     let wallpapersChecked = false
     // 壁纸层尺寸：初始化一次，之后只在宽度变化 / 高度变大时更新（键盘导致的变矮会被忽略）
     syncWallpaperSize()
-    window.addEventListener('resize', syncWallpaperSize)
+    // 尺寸一变，卡片窗口图的取景就变了，必须重烘（防抖后只在停下时算一次）
+    window.addEventListener('resize', () => {
+      syncWallpaperSize()
+      scheduleCardWindowBake()
+    })
     /**
      * 首次拿到设置（且已登录）时探测壁纸。启动时可能还没登录，
      * 这里不早退，等登录后设置加载完成、watcher 再次触发时再补探测。

@@ -14,7 +14,6 @@
     <!-- 列表区域定高：表格自身滚动，表头与底部分页始终可见 -->
     <div ref="tableWrap" class="table-wrap">
       <el-table
-        v-contrast.surface
         :data="paged"
         v-loading="loading"
         :height="tableHeight"
