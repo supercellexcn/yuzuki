@@ -151,6 +151,15 @@ async function fillViewport() {
   }
   filling = true
   try {
+    /*
+     * 异常状态兜底：页码越界等历史状态可能让列表为空但还有数据（total 仍在），
+     * 此时无论怎么往后取都是空响应。直接从第一页重取一次，让补页能继续。
+     */
+    if (store.loaded && store.items.length === 0 && store.hasMore) {
+      store.page = 1
+      await store.fetch('replace')
+      await nextTick()
+    }
     for (let i = 0; i < 50; i++) {
       if (!active.value || store.randomMode || !store.loaded || !store.hasMore) return
       /*
@@ -220,7 +229,7 @@ async function onActivate() {
   // 从播放器返回：保留已加载列表与滚动位置（播放器不会改动库内容）。
   // 其他来源（管理功能、历史、收藏、设置等）返回：始终重新拉取，
   // 保证隐藏/取消隐藏等管理操作立即生效，不再显示旧数据。
-  if (getLastFromRoute() === 'player' && store.loaded) {
+  if (getLastFromRoute() === 'player' && store.loaded && store.items.length) {
     // 返回媒体库：先恢复滚动，等列表渲染后校准一次
     window.scrollTo(0, store.scrollTop)
     await nextTick()
@@ -228,6 +237,13 @@ async function onActivate() {
     void fillViewport()
   } else {
     if (!store.loaded) store.applyPrefs(auth.user?.prefs)
+    /*
+     * 必须从第一页重新拉：fetch('replace') 用的是快照里的 store.page，
+     * 若上一次停在最后一页，replace 只会拿回「最后一页那几条作品」——
+     * 页面高度不足一屏、补页又从这个页码往后取（永远越界返回空），
+     * 就卡在「一屏都不到、没有滚动条、再也加载不动」的状态。
+     */
+    store.page = 1
     await store.fetch('replace')
     void fillViewport()
   }
