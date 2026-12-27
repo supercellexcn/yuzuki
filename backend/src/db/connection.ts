@@ -165,6 +165,15 @@ CREATE TABLE IF NOT EXISTS favorites (
   UNIQUE(user_id, type, value)
 );
 
+-- 随机推荐的「抽签池」：记录每个用户本轮已随机推荐过的作品（以 rj_code 稳定关联）。
+-- 全库所有作品共用一池，全部可见作品都抽过一轮后由 /api/works/random 清空重开。
+CREATE TABLE IF NOT EXISTS random_draws (
+  user_id INTEGER NOT NULL,
+  rj_code TEXT NOT NULL,
+  drawn_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (user_id, rj_code)
+);
+
 -- 管理功能：隐藏的作品/系列/社团/声优/标签（value 存名称，work 存 rj_code；extra 存标签 category）
 CREATE TABLE IF NOT EXISTS hidden_items (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

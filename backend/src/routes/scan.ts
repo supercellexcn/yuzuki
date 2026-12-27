@@ -129,6 +129,8 @@ scanRouter.post('/reset', (_req, res) => {
     db.exec('DELETE FROM work_recommendations')
     db.exec('DELETE FROM recommendation_work_state')
     db.exec('DELETE FROM recommendation_tag_stats')
+    // 随机推荐抽签进度一并清空，重新入库后从新一轮开始
+    db.exec('DELETE FROM random_draws')
   })
 
   let coversDeleted = 0

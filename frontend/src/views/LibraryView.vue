@@ -22,7 +22,8 @@
     <!-- 列表主体 -->
     <div v-if="store.loading && !displayItems.length && !store.randomMode" class="empty">加载中…</div>
     <div v-else-if="!displayItems.length" class="empty">
-      <template v-if="store.hasFilter">没有匹配的作品</template>
+      <template v-if="store.randomMode && store.hasFilter">当前筛选下暂无可随机的新作品，清除筛选可继续随机。</template>
+      <template v-else-if="store.hasFilter">没有匹配的作品</template>
       <template v-else>暂无作品，请先在「设置」中配置 ASMR 源路径并扫描。</template>
     </div>
 

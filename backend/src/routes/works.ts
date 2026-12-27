@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import fs from 'node:fs'
 import path from 'node:path'
-import { getDb } from '../db/connection.js'
+import { getDb, transaction } from '../db/connection.js'
 import { getSettings } from '../settings.js'
 import { authMiddleware, type AuthedRequest } from '../auth.js'
 import { enrichWork } from '../services/enrich.js'
@@ -115,7 +115,7 @@ worksRouter.get('/', (req, res) => {
   res.json({ items: rows.map((r) => enrichWork(r, userId)), total, page, pageSize })
 })
 
-// GET /api/works/random?count=&q=&cond= —— 随机推荐（遵循当前筛选条件）
+// GET /api/works/random?count=&q=&cond= —— 公平随机（遵循当前筛选；全库共用抽签池，一轮内不重复）
 worksRouter.get('/random', (req, res) => {
   const db = getDb()
   const { userId } = req as unknown as AuthedRequest
@@ -123,9 +123,47 @@ worksRouter.get('/random', (req, res) => {
   const q = String(req.query.q || '').trim()
   const conds = parseConds(req.query.cond)
   const { whereSql, params } = buildWhere(q, conds)
-  const rows = db
-    .prepare(`SELECT w.* FROM works w ${whereSql} ORDER BY RANDOM() LIMIT ?`)
-    .all(...params, count) as Array<Record<string, unknown>>
+  const globalWhere = buildWhere('', [])
+
+  const pickUnseen = (wSql: string, wParams: Array<string | number | null>) =>
+    db
+      .prepare(
+        `SELECT w.* FROM works w ${wSql}${wSql ? ' AND' : ' WHERE'} NOT EXISTS (
+           SELECT 1 FROM random_draws rd WHERE rd.user_id = ? AND rd.rj_code = w.rj_code
+         )
+         ORDER BY RANDOM() LIMIT ?`
+      )
+      .all(...wParams, userId, count) as Array<Record<string, unknown>>
+
+  const rows = transaction(db, () => {
+    let picked = pickUnseen(whereSql, params)
+
+    if (picked.length === 0) {
+      // 当前筛选下已无未抽作品：全库仍有未抽作品时先返回空（不越过全局池提前重置）；
+      // 只有全库可见作品都抽完一轮，才清空该用户的抽签记录重开新一轮。
+      const filterTotal = (
+        db.prepare(`SELECT COUNT(*) AS c FROM works w ${whereSql}`).get(...params) as { c: number }
+      ).c
+      if (filterTotal === 0) return picked
+      const globalUnseen = (
+        db
+          .prepare(
+            `SELECT COUNT(*) AS c FROM works w ${globalWhere.whereSql}${globalWhere.whereSql ? ' AND' : ' WHERE'} NOT EXISTS (
+               SELECT 1 FROM random_draws rd WHERE rd.user_id = ? AND rd.rj_code = w.rj_code
+             )`
+          )
+          .get(...globalWhere.params, userId) as { c: number }
+      ).c
+      if (globalUnseen > 0) return picked
+      db.prepare('DELETE FROM random_draws WHERE user_id = ?').run(userId)
+      picked = pickUnseen(whereSql, params)
+    }
+
+    const insert = db.prepare('INSERT OR IGNORE INTO random_draws (user_id, rj_code) VALUES (?, ?)')
+    for (const r of picked) insert.run(userId, String(r.rj_code))
+    return picked
+  })
+
   res.json({ items: rows.map((r) => enrichWork(r, userId)), count })
 })
 
