@@ -5,6 +5,18 @@ import { ALL_AGES_TAG, CUSTOM_TAG } from '../services/hidden.js'
 
 let db: DatabaseSync | null = null
 
+// 随机推荐的「抽签池」：记录每个用户在每个筛选池里本轮已随机推荐过的作品（以 rj_code 稳定关联）。
+// pool_key 由搜索词 q + 规范化排序后的筛选条件 cond 生成，不同筛选条件各自独立抽完一轮后重置。
+const RANDOM_DRAWS_DDL = `
+CREATE TABLE IF NOT EXISTS random_draws (
+  user_id INTEGER NOT NULL,
+  pool_key TEXT NOT NULL,
+  rj_code TEXT NOT NULL,
+  drawn_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (user_id, pool_key, rj_code)
+);
+`
+
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS works (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -165,15 +177,7 @@ CREATE TABLE IF NOT EXISTS favorites (
   UNIQUE(user_id, type, value)
 );
 
--- 随机推荐的「抽签池」：记录每个用户本轮已随机推荐过的作品（以 rj_code 稳定关联）。
--- 全库所有作品共用一池，全部可见作品都抽过一轮后由 /api/works/random 清空重开。
-CREATE TABLE IF NOT EXISTS random_draws (
-  user_id INTEGER NOT NULL,
-  rj_code TEXT NOT NULL,
-  drawn_at TEXT NOT NULL DEFAULT (datetime('now')),
-  PRIMARY KEY (user_id, rj_code)
-);
-
+${RANDOM_DRAWS_DDL}
 -- 管理功能：隐藏的作品/系列/社团/声优/标签（value 存名称，work 存 rj_code；extra 存标签 category）
 CREATE TABLE IF NOT EXISTS hidden_items (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -245,6 +249,13 @@ const DEFAULTS: Array<[string, unknown]> = [
 function migrate(d: DatabaseSync): void {
   // 内置「全年龄」标签：每次启动确保存在（标签管理里不允许删除，见 routes/admin.ts）
   d.prepare('INSERT OR IGNORE INTO tags (name, category) VALUES (?, ?)').run(ALL_AGES_TAG, CUSTOM_TAG)
+
+  // random_draws 旧版（全库共池，无 pool_key）：切换为按筛选分池，丢弃旧进度并重建
+  const randomCols = d.prepare('PRAGMA table_info(random_draws)').all() as unknown as Array<{ name: string }>
+  if (randomCols.length > 0 && !randomCols.some((c) => c.name === 'pool_key')) {
+    d.exec('DROP TABLE random_draws')
+    d.exec(RANDOM_DRAWS_DDL)
+  }
 
   const cols = d.prepare('PRAGMA table_info(files)').all() as unknown as Array<{ name: string }>
   if (!cols.some((c) => c.name === 'is_dir')) {
